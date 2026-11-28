@@ -7,7 +7,7 @@
 <style>body{margin:0}</style>
 </head>
 <body>
-<title>LGVt</title>
+<title>LGV</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="LGV: a fast in-browser viewer for BAM and CRAM alignments">
 <style>
@@ -166,7 +166,7 @@ body.bare .side { top: 0; }
 </style>
 
 <header class="bar">
-  <button class="mark" id="aboutBtn" data-i18n-title="tip.about" title="About LGV">LGVt</button>
+  <button class="mark" id="aboutBtn" data-i18n-title="tip.about" title="About LGV">LGV</button>
   <div class="locus">
     <select id="contigSel" class="btn" data-i18n-title="tip.contig" data-i18n-aria="contig.aria" aria-label="Contig" hidden></select>
     <input id="locus" data-i18n-title="tip.locus" type="text" list="geneList" spellcheck="false" autocomplete="off" data-i18n-aria="locus.aria" aria-label="Locus: contig:start-end" placeholder="chr7:117,559,500-117,560,000">
@@ -8728,7 +8728,7 @@ function saveSnapshot() {
 $('snapBtn').onclick = saveSnapshot;
 
 // ======================= About =======================
-const LGV_INFO = { version: '0.9.0', build: '2026-11-28', buildId: '2026-11-28T14:47:29.598Z', hash: '5165592afdc1', mane: 'v1.5' };
+const LGV_INFO = { version: '0.9.0', build: '2026-11-28', buildId: '2026-11-28T14:56:22.267Z', hash: '6fc3206783d1', mane: 'v1.5' };
 // ---- Update check: a copy of LGV.html opened from disk (or anywhere but LGV's site) asks LGV's site
 // once for its version.json (the build time only; nothing about the user or the data is sent). When
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.
