@@ -6,6 +6,11 @@ const b64 = f => fs.readFileSync(R('demo/' + f)).toString('base64');
 const demo = `const DEMO = ${JSON.stringify({ bam: b64('demo.bam'), bai: b64('demo.bam.bai'), fa: b64('demo.fa'), fai: b64('demo.fa.fai') })};`;
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
 let html = fs.readFileSync(R('src/index.html'), 'utf8');
+// a build of the test branch (LGVt) says so in its title and top-bar mark, so it is never taken for
+// the working version
+let BRANCH = process.env.LGV_BRANCH || '';
+try { if (!BRANCH) BRANCH = require('child_process').execSync('git rev-parse --abbrev-ref HEAD', { cwd: R('.'), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch (e) { /* not a git checkout */ }
+if (BRANCH === 'LGVt') html = html.replace('<title>LGV</title>', '<title>LGVt</title>').replace('title="About LGV">LGV</button>', 'title="About LGV">LGVt</button>');
 const BUILD_ID = new Date().toISOString(), BUILD_DATE = BUILD_ID.slice(0, 10);
 const MANE_VER = (fs.readFileSync(R('data/mane.grch38.tsv'), 'utf8').match(/^#(?:CGV|LGV) MANE \S+ (v[\d.]+)/m) || [, ''])[1];
 html = html.replace('/*DEMO*/', () => demo).replace('/*I18N*/', () => safe(fs.readFileSync(R('src/i18n.js'), 'utf8'))).replace('/*CORE*/', () => safe(fs.readFileSync(R('src/core.js'), 'utf8') + '\n' + fs.readFileSync(R('src/compress.js'), 'utf8') + '\n' + fs.readFileSync(R('src/htscodecs.js'), 'utf8') + '\n' + fs.readFileSync(R('src/cram.js'), 'utf8')))  .replace('/*APP*/', () => safe((fs.readFileSync(R('src/genes.js'), 'utf8') + '\n' + fs.readFileSync(R('src/tracks.js'), 'utf8') + '\n' + fs.readFileSync(R('src/signal.js'), 'utf8') + '\n' + fs.readFileSync(R('src/app.js'), 'utf8') + '\n' + fs.readFileSync(R('src/signalview.js'), 'utf8')).replace('__MANE__', MANE_VER)))
