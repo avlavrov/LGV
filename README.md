@@ -197,4 +197,5 @@ CGV_L=40000 CGV_DEPTH=3000 node tools/gen-demo.js deep   # deep panel-like data 
 
 ## License
 
-Not chosen yet.
+BSD 3-Clause, © 2026 Alexander Lavrov — see [LICENSE](LICENSE). Third-party code and data keep
+their own terms (listed at the end of LICENSE and in About).

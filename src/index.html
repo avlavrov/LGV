@@ -116,6 +116,9 @@ select.btn { padding-right: 4px; flex: none; max-width: 170px; }
 
 .side { position: absolute; z-index: 10; top: var(--bar-h); right: 0; bottom: 0; width: min(330px, 100%); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 28px rgb(0 0 0 / .08); overflow: auto;
   padding-block: 12px 24px; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 18px; }
+/* panel text (About, Open, View) and the message over the reads can be selected and copied */
+.side, .msg { user-select: text; -webkit-user-select: text; cursor: auto; }
+.side button, .side label, .side select { user-select: none; -webkit-user-select: none; }
 .side h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
 .side header { display: flex; align-items: center; justify-content: space-between; }
 .side header h1 { font-size: 14px; margin: 0; }

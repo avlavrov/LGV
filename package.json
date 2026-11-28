@@ -1,12 +1,11 @@
 {
-  "name": "cgv",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "lgv",
+  "version": "0.9.0",
+  "description": "LGV — Lavrov Genome Viewer: a BAM/CRAM viewer in one HTML file",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC"
+  "author": "Alexander Lavrov",
+  "license": "BSD-3-Clause"
 }

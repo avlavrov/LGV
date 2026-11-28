@@ -3042,6 +3042,7 @@ const LGV_INFO = { version: '0.9.0', build: '__BUILD_DATE__', buildId: '__BUILD_
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.
 const LGV_SITE = 'https://avlavrov.github.io/LGV/';
 const UPDATE_URL = LGV_SITE + 'version.json';
+const LGV_SRC = 'https://github.com/avlavrov/LGV';
 async function checkUpdate() {
   if (typeof location !== 'undefined' && location.hostname === 'avlavrov.github.io') return; // the site itself is the latest
   try {
@@ -3081,11 +3082,18 @@ function showAbout() {
   el.replaceChildren();
   const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.append(e); return e; };
   add('p', t('about.version', { v: LGV_INFO.version }) + v, 'about-ver');
+  add('p', t('about.copy'));
+  // where LGV lives: the site and the source code (plain links; opened only when clicked)
+  const links = add('p', '');
+  for (const [k, u] of [['about.online', LGV_SITE], ['about.source', LGV_SRC]]) {
+    if (links.childNodes.length) links.append(' · ');
+    const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = t(k); links.append(a);
+  }
   add('p', t('about.built'));
   add('p', t('about.asis'), 'hint');
   add('h2', t('about.third'));
   const ul = document.createElement('ul'); ul.className = 'about-list'; el.append(ul);
-  for (const k of ['about.htscodecs', 'about.mane', 'about.bands', 'about.refs']) { const li = document.createElement('li'); li.textContent = t(k); ul.append(li); }
+  for (const k of ['about.htscodecs', 'about.mane', 'about.genes', 'about.bands', 'about.refs']) { const li = document.createElement('li'); li.textContent = t(k); ul.append(li); }
   add('p', t('about.guide'), 'hint');
   add('h2', t('about.diag'));
   // the explanation in the tooltip; the button says how many entries there are

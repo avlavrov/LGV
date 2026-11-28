@@ -3,10 +3,11 @@ alignment viewer that runs in a web browser. Style: a concise software / applica
 discussion and no marketing language; every statement concrete and checkable. Sections: Abstract
 (≤150 words), Introduction (3–4 sentences: the need), Implementation, Features, Performance,
 Security and privacy, Availability, Limitations and future work, Acknowledgements (AI-assisted
-development). Use one table for supported formats and one for performance. Do not compare LGV with
-IGV or other viewers by name. Do not invent numbers, users, citations or validation studies: use
-only the facts below; mark anything missing as [TODO]. Author and affiliation: [TODO — I will fill
-in].
+development). Use one table for supported formats and one for performance. Compare LGV with IGV
+where measured: use only the side-by-side measurements I will paste (made on my WGS, exome and panel
+files) — [TODO: paste the side-by-side results]. Do not invent numbers, users, citations or
+validation studies: use only the facts below; mark anything missing as [TODO]. Author: Alexander
+Lavrov; affiliation: [TODO].
 
 FACTS
 
@@ -17,8 +18,10 @@ What it is
   the user. Works in Chrome, Edge, Firefox, Safari (Chrome/Edge recommended: folder access to find
   an index next to a file is Chromium-only).
 - Files are read in pieces directly from the user's disk or from HTTPS links the user gives
-  (CORS + Range requests); nothing is uploaded anywhere. The only connection LGV makes by itself
-  is loading the reference chosen to open at start (sequence only).
+  (CORS + Range requests); nothing is uploaded anywhere. Connections LGV makes by itself: the
+  reference chosen to open at start (sequence only) and LGV's own site (gene track files read by
+  region; a saved copy asks once at start whether a newer version exists). No data about the user
+  or their files is sent.
 - Interface in English, Russian as an option. User guide in both languages.
 - Built with Claude (Anthropic's AI model) as the coding assistant, in stages, each checked by the
   author on real data (whole genomes ~90 GB, exome and targeted panels).
@@ -48,7 +51,9 @@ Features
   (also "mate in split screen"); chromosome ideogram with GRCh38 bands and their names; contig
   selector; back/forward history.
 - Bundled MANE v1.5 (19,373 MANE Select and Plus Clinical transcripts) gene track with exon
-  numbers; works offline.
+  numbers; works offline. Optional Ensembl gene tracks (GENCODE comprehensive: one transcript per
+  gene, 78,733 genes, or all 644,292 transcripts; GENCODE v50), bigBed files read by region from
+  LGV's site; rebuilt and checked automatically every month when MANE or GENCODE has a new release.
 - Reads: mismatches colored, base-quality shading, insertions (click for inserted bases), deletions,
   splice gaps, soft clips shown in the read's color, pointed 3′ ends, pair view, coloring by
   strand / pair orientation and insert size / tag, sorting, grouping, MAPQ transparency with a
@@ -85,12 +90,12 @@ Security and privacy
 
 Availability
 - Online: https://avlavrov.github.io/LGV/ ; source: https://github.com/avlavrov/LGV (license:
-  [TODO]). Single file LGV.html can be saved and used offline (with a local reference).
+  BSD 3-Clause). Single file LGV.html can be saved and used offline (with a local reference).
 
 Limitations and future work
 - Browser limits: an index next to a file needs folder permission (Chromium) or choosing both
   files; links need CORS + Range; services without CORS (e.g. UCSC BLAT) cannot be called from the
   page, so BLAT is not included.
 - Planned: RNA-seq splice-junction counts and sashimi plots; indexed large annotation files
-  (tabix VCF/BED, bigBed); drawings and labels on PNG snapshots; a desktop version (native file
+  (tabix VCF/BED/GTF); drawings and labels on PNG snapshots; a desktop version (native file
   access) and a company-server version.

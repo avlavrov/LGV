@@ -46,7 +46,7 @@ team's public storage) and opens on BRCA1. A short message confirms the referenc
 
 From top to bottom:
 
-- **Top bar**: **LGV** (click for About: version, credits, third-party code and data, the
+- **Top bar**: **LGV** (click for About: version, credits and the BSD 3-Clause license, links to LGV online and the source code, third-party code and data, the
   diagnostic log), the **contig list** (choose a chromosome or contig to see it whole; chromosomes
   first, alternative and unplaced contigs under **Other contigs**), the locus field with **Go**, **← →** (back / forward), **− +** (zoom), **PNG** (save a picture) and **Link**
   (copy a link to this view) — section 15a, the width of the view, the loaded reference and samples,
