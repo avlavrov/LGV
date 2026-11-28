@@ -1890,7 +1890,8 @@ function placeCard(x, y) {
 {
   const c = $('card'); let d = null;
   c.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || !e.target.closest('.card-head') || e.target.closest('button')) return;
+    // the header's free space drags the card; its text (the position) can be selected and copied
+    if (e.button !== 0 || !e.target.closest('.card-head') || e.target.closest('button, .card-title')) return;
     d = { x: e.clientX, y: e.clientY, left: parseFloat(c.style.left) || 0, top: parseFloat(c.style.top) || 0 };
     c.setPointerCapture(e.pointerId); c.classList.add('dragging'); e.preventDefault();
   });
@@ -2540,7 +2541,9 @@ function applyChrome() { document.body.classList.toggle('bare', P.hideToolbar); 
 // Messages at the bottom: closed by a click (× or anywhere on it) or Escape. Short ones go by
 // themselves; important ones (sticky) stay until closed.
 let toastTimer = 0;
-$('toast').onclick = () => { $('toast').hidden = true; };
+// a click closes a message, but not one that selects its text (to copy it) or follows its link
+$('toast').onpointerenter = () => clearTimeout(toastTimer); // stays while the pointer is on it
+$('toast').onclick = e => { if (e.target.closest('a') || String(getSelection && getSelection()).trim()) return; $('toast').hidden = true; };
 function toast(msg, sticky) {
   const el = $('toast');
   el.innerHTML = `<span>${esc(msg)}</span><button class="toast-x" aria-label="${esc(t('btn.close'))}">×</button>`;
@@ -3033,7 +3036,7 @@ function saveSnapshot() {
 $('snapBtn').onclick = saveSnapshot;
 
 // ======================= About =======================
-const LGV_INFO = { version: '0.9.0', build: '__BUILD_DATE__', buildId: '__BUILD_ID__', mane: '__MANE__' };
+const LGV_INFO = { version: '0.9.0', build: '__BUILD_DATE__', buildId: '__BUILD_ID__', hash: '__BUILD_HASH__', mane: '__MANE__' };
 // ---- Update check: a copy of LGV.html opened from disk (or anywhere but LGV's site) asks LGV's site
 // once for its version.json (the build time only; nothing about the user or the data is sent). When
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.
@@ -3046,10 +3049,32 @@ async function checkUpdate() {
     if (!r.ok) return;
     const v = await r.json();
     if (!v || typeof v.build !== 'string' || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v.build) || !(v.build > LGV_INFO.buildId)) return;
+    // the same program built again (by the site's workflow) is not a new version
+    if (typeof v.hash === 'string' && v.hash === LGV_INFO.hash) return;
     const el = $('toast'), mane = typeof v.mane === 'string' ? v.mane.slice(0, 20) : '', gencode = typeof v.gencode === 'string' ? v.gencode.slice(0, 20) : '';
-    el.innerHTML = `<span>${esc(t('update.new', { date: v.build.slice(0, 10), data: [mane && 'MANE ' + mane, gencode && 'GENCODE ' + gencode].filter(Boolean).join(', ') }))} <a href="${esc(LGV_SITE)}" target="_blank" rel="noopener noreferrer">${esc(t('update.open'))}</a> · <a href="${esc(LGV_SITE + 'LGV.html')}" download="LGV.html">${esc(t('update.save'))}</a></span><button class="toast-x" aria-label="${esc(t('btn.close'))}">×</button>`;
+    el.innerHTML = `<span>${esc(t('update.new', { date: v.build.slice(0, 10), data: [mane && 'MANE ' + mane, gencode && 'GENCODE ' + gencode].filter(Boolean).join(', ') }))} <a href="${esc(LGV_SITE)}" target="_blank" rel="noopener noreferrer">${esc(t('update.open'))}</a> · <a href="#" id="saveNew">${esc(t('update.save'))}</a></span><button class="toast-x" aria-label="${esc(t('btn.close'))}">×</button>`;
+    $('saveNew').onclick = e => { e.preventDefault(); saveNewVersion(); };
     el.hidden = false; clearTimeout(toastTimer);
   } catch (e) { /* offline, or the page may not connect: nothing to say */ }
+}
+// The new LGV.html from LGV's site, saved as a file: where the browser can ask (Chrome, Edge), in a
+// save dialog that can replace the old copy; elsewhere as a download (then replace the old file).
+const SAVE_URL = LGV_SITE + 'LGV.html';
+async function saveNewVersion() {
+  let picker = null;
+  try { if (window.showSaveFilePicker) picker = await window.showSaveFilePicker({ suggestedName: 'LGV.html', types: [{ description: 'LGV', accept: { 'text/html': ['.html'] } }] }); }
+  catch (e) { if (e && e.name === 'AbortError') return; picker = null; }
+  try {
+    toast(t('update.saving'), true);
+    const r = await fetch(SAVE_URL, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob(), head = await blob.slice(0, 64).text();
+    if (!/^<!doctype html>/i.test(head)) throw new Error('not LGV.html');
+    if (picker) { const w = await picker.createWritable(); await w.write(blob); await w.close(); toast(t('update.saved', { name: picker.name })); return; }
+    const a = document.createElement('a'), u = URL.createObjectURL(blob);
+    a.href = u; a.download = 'LGV.html'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    toast(t('update.downloaded'), true);
+  } catch (e) { toast(t('update.failed', { msg: errText(e) }), true); }
 }
 function showAbout() {
   const el = $('aboutBody'), v = LGV_INFO.build.startsWith('__') ? '' : ' · ' + LGV_INFO.build;

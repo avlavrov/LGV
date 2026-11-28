@@ -25,7 +25,7 @@ const FORBIDDEN = [
 const PLACES = [
   // a call of the browser's global fetch (methods named fetch on our own classes are not network calls)
   [code => /(^|[^.\w$])fetch\s*\(/.test(code.replace(/\basync\s+fetch\s*\(/g, '')),
-    (f, code) => (f === 'src/core.js' && /\bfetch\s*\(\s*this\.url/.test(code)) || (f === 'src/app.js' && /\bfetch\s*\(\s*UPDATE_URL\b/.test(code)),
+    (f, code) => (f === 'src/core.js' && /\bfetch\s*\(\s*this\.url/.test(code)) || (f === 'src/app.js' && /\bfetch\s*\(\s*(UPDATE_URL|SAVE_URL)\b/.test(code)),
     'network request outside UrlSource and the update check (only links the user gave are read)'],
   [code => /localStorage/.test(code), (f, code) => (f === 'src/app.js' && /PROFILE_KEY/.test(code)) || (f === 'src/signalview.js' && /SIG_PREF_KEY/.test(code)), 'browser storage other than the display profile and the signal tracks\' drawing choices'],
   [code => /https?:\/\/[^\s'"`)…]/.test(code),

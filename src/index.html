@@ -94,13 +94,14 @@ select.btn { padding-right: 4px; flex: none; max-width: 170px; }
 .card.wide { width: min(760px, calc(100% - 16px)); }
 .card .cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 20px; }
 .card .col h3 { font-size: 12.5px; margin: 2px 0 3px; font-weight: 700; }
-.card .ln { font-size: 12px; line-height: 1.32; overflow-wrap: anywhere; }
+.card .ln { font-size: 12px; line-height: 1.32; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .card .ln.b { font-weight: 600; }
 .card .sep { border-top: 1px dashed var(--line); margin: 3px 0; }
 .card .loc { border-top: 1px solid var(--muted); margin-top: 5px; padding-top: 3px; }
 .card-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; min-height: 24px; }
 .card .seg { display: inline-flex; }
 .card-head { cursor: move; }
+.card-title { cursor: text; }
 .card.dragging { user-select: none; -webkit-user-select: none; }
 .card .card-title { font-size: 12.5px; font-weight: 700; align-self: center; margin-right: auto; }
 .card .card-btn { height: 24px; font-size: 12px; }
@@ -145,7 +146,7 @@ textarea { width: 100%; min-height: 140px; border: 1px solid var(--line); border
 
 .toast-x { margin-left: 10px; border: 0; background: none; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; opacity: .75; padding: 0 2px; }
 .toast-x:hover { opacity: 1; }
-.toast { position: fixed; z-index: 20; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 12.5px; max-width: min(720px, calc(100% - 32px)); cursor: pointer; overflow-wrap: anywhere; }
+.toast { position: fixed; z-index: 20; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 12.5px; max-width: min(720px, calc(100% - 32px)); cursor: text; overflow-wrap: anywhere; }
 .toast a { color: inherit; text-decoration: underline; font-weight: 600; }
 #showToolbar { position: absolute; z-index: 6; top: max(6px, env(safe-area-inset-top, 0px)); right: max(6px, env(safe-area-inset-right, 0px)); opacity: .7; }
 #showToolbar:hover { opacity: 1; }
