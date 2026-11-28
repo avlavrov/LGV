@@ -8719,7 +8719,7 @@ function saveSnapshot() {
 $('snapBtn').onclick = saveSnapshot;
 
 // ======================= About =======================
-const LGV_INFO = { version: '0.9.0', build: '2026-11-28', buildId: '2026-11-28T14:47:18.969Z', hash: 'f9b1d7b260b0', mane: 'v1.5' };
+const LGV_INFO = { version: '0.9.0', build: '2026-11-28', buildId: '2026-11-28T14:47:29.598Z', hash: '5165592afdc1', mane: 'v1.5' };
 // ---- Update check: a copy of LGV.html opened from disk (or anywhere but LGV's site) asks LGV's site
 // once for its version.json (the build time only; nothing about the user or the data is sent). When
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.
@@ -8728,6 +8728,7 @@ const UPDATE_URL = LGV_SITE + 'version.json';
 const LGV_SRC = 'https://github.com/avlavrov/LGV';
 async function checkUpdate() {
   if (typeof location !== 'undefined' && location.hostname === 'avlavrov.github.io') return; // the site itself is the latest
+  if ($('aboutBtn').textContent === 'LGVt') return; // a test build is not compared with the working version
   try {
     const r = await fetch(UPDATE_URL, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) return;

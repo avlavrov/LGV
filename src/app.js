@@ -3086,6 +3086,7 @@ const UPDATE_URL = LGV_SITE + 'version.json';
 const LGV_SRC = 'https://github.com/avlavrov/LGV';
 async function checkUpdate() {
   if (typeof location !== 'undefined' && location.hostname === 'avlavrov.github.io') return; // the site itself is the latest
+  if ($('aboutBtn').textContent === 'LGVt') return; // a test build is not compared with the working version
   try {
     const r = await fetch(UPDATE_URL, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) return;
