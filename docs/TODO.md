@@ -1,5 +1,8 @@
 # LGV development to-do
 
+Decisions, the queue and all ideas: the plans doc "LGV — plans and ideas"
+(https://claude.ai/artifact/1x7MjGHwjGsXDad19e4tZJ). This file keeps technical notes.
+
 Ideas and agreed work for later. Items move to the user guide and README when done.
 
 ## Agreed, not started
@@ -25,7 +28,6 @@ Ideas and agreed work for later. Items move to the user guide and README when do
 
 ## Offered, waiting for a decision
 
-- Share link: a link that opens the same loci (and public data links).
 - Check how IGV desktop (htsjdk) handles damaged CRAM files (igv.js does not check CRC by default).
 - BLAT (removed 2026-11-26: this version sends nothing anywhere). From a web page UCSC's hgBlat
   cannot be read (no CORS); igv.js (IGV-Web) sends BLAT to its own proxy, igv.org/services/
@@ -40,8 +42,8 @@ Ideas and agreed work for later. Items move to the user guide and README when do
 
 ## Annotation tracks, next steps
 
-- Large indexed files read in pieces: VCF / BED with tabix `.tbi` / `.csi`, bigBed (now: whole file in
-  memory, up to 512 MB). TDF and bigWig are read in pieces (done).
+- Large indexed files read in pieces: VCF / BED / GTF with tabix `.tbi` / `.csi` (now: whole file in
+  memory, up to 512 MB). TDF, bigWig and bigBed are read in pieces (done).
 - Signal tracks: a TDF whole-genome view (its `/All` datasets); bigWig settings from a track hub or a
   track line given with the link; overlaying several rows in one (UCSC multiWig); a scale shared by
   the rows of a file.
