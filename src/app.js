@@ -5,9 +5,9 @@
 const DEFAULT_PROFILE = {
   version: 4,
   readHeight: 10,                // px, smooth 1–24
-  colorBy: 'pair',               // none | strand | pair | tag
+  colorBy: 'pair',               // none | strand | fpStrand | pair | tag
   colorTag: 'HP',
-  groupBy: 'none',               // none | strand | pair | tag | firstOfPair
+  groupBy: 'none',               // none | strand | fpStrand | pair | tag | firstOfPair
   groupTag: 'HP',
   sortBy: 'start',               // start | base | mapq | strand | insert
   mapqAlpha: { low: 0, high: 40, transparency: 0.5 }, // reads at MQ ≤ low are this transparent (1: only an outline), opaque from high
@@ -50,7 +50,7 @@ const PROFILE_RULES = {
   'filters.minMapq': [0, 255], 'coverage.height': [14, 400], 'coverage.alleleThreshold': [0, 1],
   'downsample.maxReads': [1, 100000], 'downsample.window': [1, 1000000], maxReads: [1000, 5000000],
   maxLoadMB: [1, 4096], readWindowKb: [1, 1000], trackMinHeight: [80, 2000], startReference: ['hg38', 'hg19', 'chm13', 'demo', 'none'], 'pairs.maxSpan': [0, 10000000], version: [0, 1000],
-  colorBy: ['none', 'strand', 'pair', 'tag'], groupBy: ['none', 'strand', 'pair', 'tag', 'firstOfPair'],
+  colorBy: ['none', 'strand', 'fpStrand', 'pair', 'tag'], groupBy: ['none', 'strand', 'fpStrand', 'pair', 'tag', 'firstOfPair'],
   sortBy: ['start', 'base', 'mapq', 'strand', 'insert'], language: ['en', 'ru'],
   colorTag: /^[A-Za-z][A-Za-z0-9]$/, groupTag: /^[A-Za-z][A-Za-z0-9]$/,
 };
@@ -239,10 +239,16 @@ function trackGeom(i) {
   const N = Math.max(1, S.tracks.length), top = covTop(), slot = trackSlot(), y0 = top + i * slot - (S.vscroll || 0);
   // every sample, also a single one, is named in a small label at the top of its reads (it may cover
   // a row or two), with × on the right; there is no separate header row
-  const lbl = S.tracks.length > 0, top0 = y0 + (i > 0 ? 3 : 0);
-  const covH = N > 1 ? Math.max(14, Math.min(P.coverage.height, Math.round(slot * 0.3))) : P.coverage.height;
-  const ct = top0, rt = ct + covH + 6;
-  return { y0, lbl, covTop: ct, covH, readsTop: rt, bottom: Math.max(rt, y0 + slot - (i < N - 1 ? 4 : 0)), end: y0 + slot };
+  const lbl = S.tracks.length > 0, top0 = y0 + (i > 0 ? 3 : 0), T = S.tracks[i];
+  const end = y0 + slot - (i < N - 1 ? 4 : 0);
+  // a sample can hide its coverage or its reads (the toggles in its label): hidden coverage takes no
+  // room; with the reads hidden the coverage fills the slot and the label stays under it
+  const noCov = !!(T && T.hideCov), noReads = !!(T && T.hideReads);
+  let covH = noCov ? 0 : N > 1 ? Math.max(14, Math.min(P.coverage.height, Math.round(slot * 0.3))) : P.coverage.height;
+  const ct = top0;
+  if (noReads && !noCov) covH = Math.max(covH, Math.min(400, end - ct - LABEL_H - 8));
+  const rt = noCov ? ct : ct + covH + 6;
+  return { y0, lbl, covTop: ct, covH, readsTop: rt, bottom: noReads ? rt + LABEL_H : Math.max(rt, end), end: y0 + slot, noReads };
 }
 function trackAtY(y) { for (let i = 0; i < S.tracks.length; i++) { const g = trackGeom(i); if (y >= g.y0 && y < g.end) return i; } return -1; }
 
@@ -435,6 +441,7 @@ function hashStr(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.l
 function readColor(rec, T) {
   switch (P.colorBy) {
     case 'strand': return rec.flag & F_REV ? COL.rev : COL.fwd;
+    case 'fpStrand': return fpRev(rec) ? COL.rev : COL.fwd;
     case 'tag': { const v = recTags(rec)[P.colorTag]; return v === undefined ? COL.read : COL.cat[hashStr(v) % 8]; }
     case 'pair': {
       const o = pairOrientation(rec), ins = T.data.insert;
@@ -449,9 +456,13 @@ function readColor(rec, T) {
   }
 }
 
+// The strand of the first read of the pair, the same for both mates (strand-specific RNA-seq
+// libraries): a first read's own strand, a second read's mate's strand; an unpaired read's own.
+function fpRev(rec) { return (rec.flag & F_PAIRED) && (rec.flag & F_R2) && !(rec.flag & F_R1) ? !!(rec.flag & F_MREV) : !!(rec.flag & F_REV); }
 function groupKey(rec) {
   switch (P.groupBy) {
     case 'strand': return rec.flag & F_REV ? t('g.rev') : t('g.fwd');
+    case 'fpStrand': return fpRev(rec) ? t('g.fpRev') : t('g.fpFwd');
     case 'firstOfPair': return rec.flag & F_R1 ? t('g.first') : rec.flag & F_R2 ? t('g.second') : t('g.unpaired');
     case 'pair': { const o = pairOrientation(rec); return { FR: t('g.FR'), RF: 'RF', FF: 'FF', RR: 'RR', other: t('g.other'), mateUnmapped: t('g.mateUnmapped'), unpaired: t('g.unpaired') }[o]; }
     case 'tag': { const v = recTags(rec)[P.groupTag]; return v === undefined ? t('g.tagNone', { tag: P.groupTag }) : P.groupTag + ': ' + v; }
@@ -1082,7 +1093,7 @@ function renderPanel(pn, tp) {
     gl.enable(gl.SCISSOR_TEST);
     const clipTop = covTop();
     S.tracks.forEach((T, i) => {
-      if (!T.shown || !T.n) return;
+      if (!T.shown || !T.n || T.hideReads) return;
       const g = trackGeom(i), y0 = Math.max(g.readsTop, clipTop), y1 = Math.min(g.bottom, H);
       if (y1 <= y0) return; // scrolled out of sight
       gl.scissor(vx, Math.max(0, Math.floor((H - y1) * DPR)), vw, Math.max(0, Math.floor((y1 - y0) * DPR)));
@@ -1205,7 +1216,7 @@ function binFlag(cov, d, sm, k) {
   return a[k];
 }
 function drawCoverage(T, g) {
-  const sh = T.shown, d = S.data; if (!sh || !d) return;
+  const sh = T.shown, d = S.data; if (!sh || !d || g.covH <= 0) return;
   const top = g.covTop, h = g.covH, bpp = S.view.bpPerPx, ppb = 1 / bpp;
   const cov = sh.cov;
   const b0 = Math.max(d.start, Math.floor(S.view.start)), b1 = Math.min(d.end, Math.ceil(viewEnd()));
@@ -1269,11 +1280,26 @@ function drawTrackHeader(T, i, g) {
   ctx.font = '600 10.5px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const y = g.readsTop + LABEL_H / 2, last = CUR === S.panels[S.panels.length - 1];
   let label = T.name + (T.bam.samples.length ? '  ·  ' + T.bam.samples.join(', ') : '');
-  const maxW = W - (last ? 44 : 16);
+  // toggles before ×: show or hide this sample's coverage and reads (on: ✓, off: ○ and pale)
+  T._tog = null; let togW = 0;
+  if (last) {
+    ctx.font = '10.5px ' + SANS; let x = W - 26; T._tog = [];
+    for (const [k, off] of [['reads', T.hideReads], ['cov', T.hideCov]]) {
+      const s = (off ? '○ ' : '✓ ') + t('lbl.' + k), w = ctx.measureText(s).width;
+      x -= w + 8; T._tog.push({ k, x0: x - 3, x1: x + w + 3, s, off });
+    }
+    togW = W - 26 - x + 8;
+    ctx.font = '600 10.5px ' + SANS;
+  }
+  const maxW = W - (last ? 44 + togW : 16);
   while (label.length > 4 && ctx.measureText(label).width > maxW) label = label.slice(0, -2);
   const lw = ctx.measureText(label).width;
   ctx.fillStyle = COL.css.panel; ctx.globalAlpha = 0.88; ctx.fillRect(2, g.readsTop + 1, lw + 10, LABEL_H - 1); ctx.globalAlpha = 1;
   ctx.fillStyle = COL.css.fg; ctx.fillText(label, 7, y + 0.5);
+  if (T._tog) for (const b of T._tog) {
+    ctx.fillStyle = COL.css.panel; ctx.globalAlpha = 0.88; ctx.fillRect(b.x0, g.readsTop + 1, b.x1 - b.x0, LABEL_H - 1); ctx.globalAlpha = 1;
+    ctx.font = '10.5px ' + SANS; ctx.textAlign = 'left'; ctx.fillStyle = b.off ? COL.css.muted : COL.css.fg; ctx.fillText(b.s, b.x0 + 3, y + 0.5);
+  }
   if (last) { // × closes the sample
     ctx.fillStyle = COL.css.panel; ctx.globalAlpha = 0.88; ctx.fillRect(W - 22, g.readsTop + 1, 18, LABEL_H - 1); ctx.globalAlpha = 1;
     ctx.fillStyle = COL.css.muted; ctx.font = '13px ' + SANS; ctx.textAlign = 'center'; ctx.fillText('×', W - 13, y + 0.5);
@@ -1282,6 +1308,7 @@ function drawTrackHeader(T, i, g) {
 }
 function drawReadsOverlay(T, g) {
   const sh = T.shown, rt = g.readsTop;
+  if (g.noReads) return;
   if (T.msg) { ctx.save(); ctx.font = '12px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = T.msg.error ? COL.css.accent : COL.css.muted; ctx.fillText(T.msg.text, 8, rt + (g.lbl ? LABEL_H + 6 : 6)); ctx.restore(); }
   if (!sh) return;
   ctx.save(); ctx.beginPath(); ctx.rect(0, rt, W, g.bottom - rt); ctx.clip();
@@ -1547,7 +1574,11 @@ function zoneOf(L) {
   const ti = trackAtY(L.y); if (ti < 0) return '';
   const g = trackGeom(ti);
   if (L.y >= g.covTop && L.y < g.covTop + g.covH + 4) { const sh = S.tracks[ti].shown; return sh && sh.cov.estimate ? 'tip.covEst' : 'tip.cov'; }
-  if (g.lbl && L.y >= g.readsTop && L.y < g.readsTop + LABEL_H && L.x > W - 24 && CUR === S.panels[S.panels.length - 1]) return 'tip.closeSample';
+  if (g.lbl && L.y >= g.readsTop && L.y < g.readsTop + LABEL_H && CUR === S.panels[S.panels.length - 1]) {
+    if (L.x > W - 24) return 'tip.closeSample';
+    const b = S.tracks[ti] && S.tracks[ti]._tog && S.tracks[ti]._tog.find(b => L.x >= b.x0 && L.x < b.x1);
+    if (b) return 'tip.tog.' + b.k;
+  }
   return '';
 }
 let zoneKey = '';
@@ -1626,7 +1657,7 @@ function hitTest(x, y) {
   const ti = trackAtY(y), T = S.tracks[ti]; if (!T || !T.shown) return null;
   const sh = T.shown, tg = trackGeom(ti);
   const rt = tg.readsTop, rh = P.readHeight, gg = groupGap();
-  if (y < rt || y > tg.bottom) return null;
+  if (tg.noReads || y < rt || y > tg.bottom) return null;
   for (let gi = 0; gi < sh.groups.length; gi++) {
     const g = sh.groups[gi];
     const gy = rt + gg + g.start * rh + gi * gg - T.scroll;
@@ -1648,12 +1679,22 @@ function hitTest(x, y) {
   return null;
 }
 
+// Show or hide a sample's coverage or reads. Only the drawing changes: the reads stay loaded (the
+// coverage is counted from them), so turning them back on is instant.
+function toggleSamplePart(T, k) {
+  if (k === 'cov') T.hideCov = !T.hideCov; else T.hideReads = !T.hideReads;
+  hideCard(); S.selected = null; clampVScroll(); draw();
+}
 // x: inside the current panel; gx: on the whole view (where the card goes).
 function onClick(x, y, gx) {
   { const a = annAt(y); if (a) { annClick(a, x, y, gx); return; } }
   if (inGenes(y)) { const h = geneHit(x, y); if (h) { S.selected = null; S.hl = null; showGeneCard(h, Math.floor(S.view.start + x * S.view.bpPerPx), gx, y); } else hideCard(); draw(); return; }
   const ti = trackAtY(y);
-  if (ti >= 0) { const g = trackGeom(ti); if (g.lbl && y >= g.readsTop && y < g.readsTop + LABEL_H && x > W - 24 && CUR === S.panels[S.panels.length - 1]) { closeTrack(S.tracks[ti]); return; } }
+  if (ti >= 0) { const g = trackGeom(ti), T = S.tracks[ti]; if (g.lbl && y >= g.readsTop && y < g.readsTop + LABEL_H && CUR === S.panels[S.panels.length - 1]) {
+    if (x > W - 24) { closeTrack(T); return; }
+    const b = T._tog && T._tog.find(b => x >= b.x0 && x < b.x1);
+    if (b) { toggleSamplePart(T, b.k); return; }
+  } }
   if (ti >= 0) { const g = trackGeom(ti); if (y >= g.covTop && y < g.covTop + g.covH + 4) { S.selected = null; S.hl = null; showCoverageCard(S.tracks[ti], Math.floor(S.view.start + x * S.view.bpPerPx), gx, y); draw(); return; } }
   const h = hitTest(x, y);
   if (!h) { S.selected = null; S.hl = null; hideCard(); draw(); return; }
@@ -2329,7 +2370,7 @@ function openMenu(x, gx, y, hit) {
     item('pairs', '', !!P.viewPairs, t('menu.pairs'), 'menuitemcheckbox') +
     item('clips', '', !!P.showSoftClips, t('menu.clips'), 'menuitemcheckbox') +
     `<div class="ms">${esc(t('menu.colorBy'))}</div>` +
-    ['none', 'strand', 'pair', 'tag'].map(v => item('color', v, P.colorBy === v, t('color.' + v), 'menuitemradio')).join('') +
+    ['none', 'strand', 'fpStrand', 'pair', 'tag'].map(v => item('color', v, P.colorBy === v, t('color.' + v), 'menuitemradio')).join('') +
     `<div class="mt"><label for="ctxTag">${esc(t('view.colorTag'))}</label><input id="ctxTag" type="text" maxlength="2" spellcheck="false" autocomplete="off" value="${esc(P.colorTag)}"></div>` +
     `<div class="ms">${esc(t('menu.sortBy', { pos: fmtInt(pos + 1) }))}</div>` +
     ['start', 'base', 'mapq', 'strand', 'insert'].map(v => item('sort', v, P.sortBy === v && (v === 'start' || S.sortPos === pos), t('sort.' + v), 'menuitemradio')).join('');

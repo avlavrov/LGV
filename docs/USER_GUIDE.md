@@ -59,7 +59,10 @@ From top to bottom:
 - **Gene track**: MANE transcripts (section 7).
 - **Samples**: each with its coverage and its reads. A small label at the top of each sample's
   reads, also when there is only one, names it (file and sample; it may cover a row or two), with × at the right
-  to close it.
+  to close it. Before × are two switches, **✓ coverage** and **✓ reads**: a click hides that part of
+  this sample (the switch then shows ○ and stays where it was, so the same click brings it back).
+  With the reads hidden the coverage fills the sample's place; the reads stay loaded, so showing them
+  again is instant. These act on one sample; the switches in the top bar act on all tracks of a kind.
 
 The interface is kept compact on purpose: as much of the screen as possible goes to data.
 Explanations are kept out of the way, as **tooltips**: rest the pointer on a button, a setting, a
@@ -350,7 +353,8 @@ bar shows colored parts by base.
 
 ## 9. Reads: how they are drawn
 
-- **Body**: gray by default, or colored as chosen (right click → Color by): strand; pair
+- **Body**: gray by default, or colored as chosen (right click → Color by): strand; first-of-pair strand (the
+  strand of the pair's first read, the same for both mates: for strand-specific RNA-seq); pair
   orientation and insert size (red = insert larger than expected, blue = smaller, green = RF,
   teal = FF or RR, orange = mate unmapped, a color per chromosome for mates on another chromosome;
   expected sizes are the 0.5–99.5% range of the loaded pairs); a tag value (for example
@@ -414,7 +418,7 @@ Right click on the reads:
   `>name/1_right_clip`; a pair as `>name/1` and `>name/2`. The sequence is as stored in the file, on
   the reference's forward strand (the reverse complement: the opposite strand, read 5′ to 3′). Items that do not apply are grayed out.
 - **View as pairs**, **Show soft-clipped bases**.
-- **Color by**: none, strand, pair orientation and insert size, tag value (with the tag field).
+- **Color by**: none, strand, first-of-pair strand, pair orientation and insert size, tag value (with the tag field).
 - **Sort by** at the clicked position: start (unsorted), base, MAPQ, strand, insert size. Reads
   covering that position move to the top in that order. **S** sorts by base at the screen center.
 
@@ -441,7 +445,7 @@ copied as JSON, pasted from someone else and applied, or reset.
   bottom lines). Every read has a thin pale gray outline; the pointed 3' end is drawn only
   in views up to 5 kb wide, further out reads are rectangles. Mismatches, insertions and clips are
   never paled by MAPQ: their color depends only on the base's own quality.
-- **Group and sort**: group by strand, first / second of pair, pair orientation or a tag; sort rows.
+- **Group and sort**: group by strand, first-of-pair strand, first / second of pair, pair orientation or a tag; sort rows.
 - **Filters**: the read window (load reads up to, kb, see section 8); minimum MAPQ; hide duplicates, secondary, supplementary, QC-failed reads;
   downsampling (reads per window, window size). Filters and downsampling act while reading, so
   changing them reads the window again.
