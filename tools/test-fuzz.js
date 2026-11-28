@@ -231,6 +231,15 @@ async function readAllWays(bam, bai) {
     });
   }
 
+  // 7c. a gene annotation too large to open: the message points to the gene tracks, nothing is read
+  {
+    const Tk = require('../src/tracks.js'); let readAll = false;
+    const huge = { name: 'gencode.v50.annotation.gtf', size: Tk.TRACK_LIMITS.bytes + 1, readAll: async () => { readAll = true; return new Uint8Array(0); } };
+    const e = await Tk.loadTrack(huge).then(() => null, x => x);
+    const hugeBed = await Tk.loadTrack(Object.assign({}, huge, { name: 'big.bed' })).then(() => null, x => x);
+    ok(e && e.code === 'trackBigGenes' && /Ensembl genes/.test(e.message) && !readAll && hugeBed && hugeBed.code === 'trackBig', 'a whole-genome GTF points to the gene tracks (other formats keep the size message)');
+  }
+
   // 8. the locus field and a pasted profile: the functions are taken from app.js as they are
   const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
   const grab = (start, end) => { const a = app.indexOf(start), b = app.indexOf(end, a); if (a < 0 || b < 0) throw new Error('app.js changed: ' + start); return app.slice(a, b); };

@@ -10,10 +10,11 @@ if (typeof contigKey === 'undefined' && typeof require !== 'undefined') Object.a
 
 const TRACK_LIMITS = { bytes: 512 << 20, features: 5000000, blocks: 10000, samples: 100000 };
 Object.assign(CGV_ERR_EN, {
-  trackFormat: 'Unknown track format: {name}. LGV reads BED, bedGraph, VCF, GTF, GFF3, TDF and bigWig',
+  trackFormat: 'Unknown track format: {name}. LGV reads BED, bigBed, bedGraph, VCF, GTF, GFF3, TDF and bigWig',
   trackEmpty: 'No features found in {name}',
   trackBig: '{name} is larger than LGV reads at once ({size})',
   trackMany: '{name} has more than {n} features',
+  trackBigGenes: '{name} is a whole-genome annotation, too large to open as one file. For GRCh38 genes turn on View → Ensembl genes (canonical or all transcripts): they are read by region and open at once. For your own file, keep only the lines you need (for example, the genes of a panel)',
 });
 
 // Format from the file name (a .gz ending is looked through).
@@ -211,11 +212,22 @@ async function gunzipTrack(bytes, name) {
 async function loadTrack(src) {
   const name = src.name || 'track', kind = trackKind(name);
   if (!kind) throw new CgvError('trackFormat', { name });
-  let bytes = await src.readAll();
-  if (bytes.length > TRACK_LIMITS.bytes) throw new CgvError('trackBig', { name, size: '512 MB' });
-  if (bytes.length >= 2 && bytes[0] === 31 && bytes[1] === 139) bytes = await gunzipTrack(bytes, name);
+  let bytes;
+  try {
+    // the size is checked before reading when the source knows it (a file does)
+    if (src.size > TRACK_LIMITS.bytes) throw new CgvError('trackBig', { name, size: '512 MB' });
+    bytes = await src.readAll();
+    if (bytes.length > TRACK_LIMITS.bytes) throw new CgvError('trackBig', { name, size: '512 MB' });
+    if (bytes.length >= 2 && bytes[0] === 31 && bytes[1] === 139) bytes = await gunzipTrack(bytes, name);
+  } catch (e) {
+    // a gene annotation too large to open is almost always a whole-genome one: point to the gene tracks
+    if ((kind === 'gtf' || kind === 'gff') && e && (e.code === 'trackBig' || e.code === 'trackBigGz')) throw new CgvError('trackBigGenes', { name });
+    throw e;
+  }
   const text = new TextDecoder().decode(bytes);
-  const ix = kind === 'bed' ? parseBed(text, name) : kind === 'bedgraph' ? parseBedGraph(text, name) : kind === 'vcf' ? parseVcf(text, name) : parseGtfGff(text, name, kind);
+  let ix;
+  try { ix = kind === 'bed' ? parseBed(text, name) : kind === 'bedgraph' ? parseBedGraph(text, name) : kind === 'vcf' ? parseVcf(text, name) : parseGtfGff(text, name, kind); }
+  catch (e) { if ((kind === 'gtf' || kind === 'gff') && e && e.code === 'trackMany') throw new CgvError('trackBigGenes', { name }); throw e; }
   if (!ix.count) throw new CgvError('trackEmpty', { name });
   ix.kind = kind;
   return ix;

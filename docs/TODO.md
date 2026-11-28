@@ -17,12 +17,11 @@ Ideas and agreed work for later. Items move to the user guide and README when do
   no new dependencies, ~300–400 lines); in the desktop version it could also save next to the data.
   To be planned after the desktop shell is chosen.
 
-- **Large gene annotations** (asked 2026-11-27: UCSC knownGene / GENCODE GTF, 38 MB packed, over
-  512 MB unpacked): options, waiting for a decision — (1) read big GTF / GFF3 as a stream into a
-  compact form (no single huge string; ~10–20 s and ~200 MB memory once per file: over the 1 s
-  budget, would ask first); (2) indexed files read by region, instant: tabix (.gz + .tbi / .csi)
-  for GTF, GFF3, BED, VCF and bigBed / bigGenePred (same container as bigWig, already read);
-  (3) a gene-name list of all GENCODE genes built in for search (+~0.6–1 MB to the page).
+- **Large gene annotations** (asked 2026-11-27): done by the Ensembl gene tracks (bigBed by region,
+  updated monthly) and bigBed files of the user. A GTF / GFF3 over 512 MB unpacked is not opened;
+  the message points to the gene tracks (decided 2026-11-28: streaming a whole-genome GTF would add
+  only ~5 KB of code, but cost 20–40 s and 0.5–1 GB of memory per opening, for data now built in).
+  If users need their own huge annotations: tabix-indexed GTF / GFF3 / BED read by region.
 
 ## Offered, waiting for a decision
 

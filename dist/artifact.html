@@ -448,7 +448,7 @@ const STRINGS = {
     'sig.windowing': 'Windowing function', 'sig.scale': 'Scale', 'sig.s.auto': 'Auto (values in view)', 'sig.s.01': '0 – 1', 'sig.s.file': 'From the file ({lo} – {hi})',
     'sig.zero': 'Always include zero', 'sig.log': 'Log scale: ln(1 + x)', 'sig.height': 'Row height', 'sig.h.less': 'Lower', 'sig.h.more': 'Higher', 'sig.reset': 'Back to the file’s settings',
     'err.tdfBad': 'The TDF file is damaged or not TDF: {what}', 'err.bwBad': 'The bigWig file is damaged or not bigWig: {what}', 'err.bbBad': 'The bigBed file is damaged or not bigBed: {what}', 'err.bwBigBed': '{name} is a bigBed file (features); LGV reads bigWig (values) from this family',
-    'err.trackFormat': 'Unknown track format: {name}. LGV reads BED, bedGraph, VCF, GTF, GFF3, TDF and bigWig', 'err.trackEmpty': 'No features found in {name}', 'err.trackBig': '{name} is larger than LGV reads at once ({size})', 'err.trackBigGz': '{name} ({packed}) unpacks to more than LGV reads at once ({size}). Open a part of it (for example the lines of the genes you need), or a smaller annotation', 'err.trackMany': '{name} has more than {n} features',
+    'err.trackFormat': 'Unknown track format: {name}. LGV reads BED, bigBed, bedGraph, VCF, GTF, GFF3, TDF and bigWig', 'err.trackBigGenes': '{name} is a whole-genome annotation, too large to open as one file. For GRCh38 genes turn on View → Ensembl genes (canonical or all transcripts): they are read by region and open at once. For your own file, keep only the lines you need (for example, the genes of a panel)', 'err.trackEmpty': 'No features found in {name}', 'err.trackBig': '{name} is larger than LGV reads at once ({size})', 'err.trackBigGz': '{name} ({packed}) unpacks to more than LGV reads at once ({size}). Open a part of it (for example the lines of the genes you need), or a smaller annotation', 'err.trackMany': '{name} has more than {n} features',
   },
   ru: {
     'locus.aria': 'Локус: контиг:начало-конец',
@@ -579,7 +579,7 @@ const STRINGS = {
     'sig.windowing': 'Оконная функция', 'sig.scale': 'Шкала', 'sig.s.auto': 'Авто (по видимым значениям)', 'sig.s.01': '0 – 1', 'sig.s.file': 'Из файла ({lo} – {hi})',
     'sig.zero': 'Всегда включать ноль', 'sig.log': 'Логарифмическая: ln(1 + x)', 'sig.height': 'Высота ряда', 'sig.h.less': 'Ниже', 'sig.h.more': 'Выше', 'sig.reset': 'Вернуть настройки файла',
     'err.tdfBad': 'Файл TDF повреждён или это не TDF: {what}', 'err.bbBad': 'Файл bigBed повреждён или это не bigBed: {what}', 'err.bwBad': 'Файл bigWig повреждён или это не bigWig: {what}', 'err.bwBigBed': '{name} — файл bigBed (объекты); из этого семейства LGV читает bigWig (значения)',
-    'err.trackFormat': 'Неизвестный формат дорожки: {name}. LGV читает BED, bedGraph, VCF, GTF, GFF3, TDF и bigWig', 'err.trackEmpty': 'В {name} не найдено объектов', 'err.trackBig': '{name} больше, чем LGV читает за раз ({size})', 'err.trackBigGz': 'В распакованном виде {name} ({packed}) больше, чем LGV читает за раз ({size}). Откройте его часть (например, строки нужных генов) или аннотацию поменьше', 'err.trackMany': 'В {name} больше {n} объектов',
+    'err.trackFormat': 'Неизвестный формат дорожки: {name}. LGV читает BED, bigBed, bedGraph, VCF, GTF, GFF3, TDF и bigWig', 'err.trackBigGenes': '{name} — аннотация всего генома, слишком большая, чтобы открыть её одним файлом. Для генов GRCh38 включите Вид → Гены Ensembl (canonical или все транскрипты): они читаются по участкам и открываются сразу. Из своего файла оставьте только нужные строки (например, гены панели)', 'err.trackEmpty': 'В {name} не найдено объектов', 'err.trackBig': '{name} больше, чем LGV читает за раз ({size})', 'err.trackBigGz': 'В распакованном виде {name} ({packed}) больше, чем LGV читает за раз ({size}). Откройте его часть (например, строки нужных генов) или аннотацию поменьше', 'err.trackMany': 'В {name} больше {n} объектов',
   },
 };
 const LANGS = [['en', 'English'], ['ru', 'Русский']];
@@ -4728,10 +4728,11 @@ if (typeof contigKey === 'undefined' && typeof require !== 'undefined') Object.a
 
 const TRACK_LIMITS = { bytes: 512 << 20, features: 5000000, blocks: 10000, samples: 100000 };
 Object.assign(CGV_ERR_EN, {
-  trackFormat: 'Unknown track format: {name}. LGV reads BED, bedGraph, VCF, GTF, GFF3, TDF and bigWig',
+  trackFormat: 'Unknown track format: {name}. LGV reads BED, bigBed, bedGraph, VCF, GTF, GFF3, TDF and bigWig',
   trackEmpty: 'No features found in {name}',
   trackBig: '{name} is larger than LGV reads at once ({size})',
   trackMany: '{name} has more than {n} features',
+  trackBigGenes: '{name} is a whole-genome annotation, too large to open as one file. For GRCh38 genes turn on View → Ensembl genes (canonical or all transcripts): they are read by region and open at once. For your own file, keep only the lines you need (for example, the genes of a panel)',
 });
 
 // Format from the file name (a .gz ending is looked through).
@@ -4929,11 +4930,22 @@ async function gunzipTrack(bytes, name) {
 async function loadTrack(src) {
   const name = src.name || 'track', kind = trackKind(name);
   if (!kind) throw new CgvError('trackFormat', { name });
-  let bytes = await src.readAll();
-  if (bytes.length > TRACK_LIMITS.bytes) throw new CgvError('trackBig', { name, size: '512 MB' });
-  if (bytes.length >= 2 && bytes[0] === 31 && bytes[1] === 139) bytes = await gunzipTrack(bytes, name);
+  let bytes;
+  try {
+    // the size is checked before reading when the source knows it (a file does)
+    if (src.size > TRACK_LIMITS.bytes) throw new CgvError('trackBig', { name, size: '512 MB' });
+    bytes = await src.readAll();
+    if (bytes.length > TRACK_LIMITS.bytes) throw new CgvError('trackBig', { name, size: '512 MB' });
+    if (bytes.length >= 2 && bytes[0] === 31 && bytes[1] === 139) bytes = await gunzipTrack(bytes, name);
+  } catch (e) {
+    // a gene annotation too large to open is almost always a whole-genome one: point to the gene tracks
+    if ((kind === 'gtf' || kind === 'gff') && e && (e.code === 'trackBig' || e.code === 'trackBigGz')) throw new CgvError('trackBigGenes', { name });
+    throw e;
+  }
   const text = new TextDecoder().decode(bytes);
-  const ix = kind === 'bed' ? parseBed(text, name) : kind === 'bedgraph' ? parseBedGraph(text, name) : kind === 'vcf' ? parseVcf(text, name) : parseGtfGff(text, name, kind);
+  let ix;
+  try { ix = kind === 'bed' ? parseBed(text, name) : kind === 'bedgraph' ? parseBedGraph(text, name) : kind === 'vcf' ? parseVcf(text, name) : parseGtfGff(text, name, kind); }
+  catch (e) { if ((kind === 'gtf' || kind === 'gff') && e && e.code === 'trackMany') throw new CgvError('trackBigGenes', { name }); throw e; }
   if (!ix.count) throw new CgvError('trackEmpty', { name });
   ix.kind = kind;
   return ix;
@@ -8659,7 +8671,7 @@ function saveSnapshot() {
 $('snapBtn').onclick = saveSnapshot;
 
 // ======================= About =======================
-const LGV_INFO = { version: '0.9.0', build: '2026-11-27', buildId: '2026-11-27T22:06:36.954Z', mane: 'v1.5' };
+const LGV_INFO = { version: '0.9.0', build: '2026-11-28', buildId: '2026-11-28T13:47:04.973Z', mane: 'v1.5' };
 // ---- Update check: a copy of LGV.html opened from disk (or anywhere but LGV's site) asks LGV's site
 // once for its version.json (the build time only; nothing about the user or the data is sent). When
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.

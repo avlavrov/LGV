@@ -181,7 +181,9 @@ Annotation files open the same way as samples — **Open → From disk** (choose
 samples), or **By link** — and are recognized by their name: `.bed` (also `.narrowPeak`,
 `.broadPeak`), `.bedgraph` / `.bg`, `.vcf`, `.gtf`, `.gff` / `.gff3`, each also as `.gz` (gzip or
 bgzip). No index is needed: the file is read whole (up to 512 MB unpacked; a compressed file of
-40 MB can unpack to more — the message then names both sizes).
+40 MB can unpack to more). A GTF / GFF3 too large for that is almost always a whole-genome
+annotation: LGV then says so and points to View → Ensembl genes, which are read by region and open
+at once. From your own large file keep only the lines you need (for example, the genes of a panel).
 
 They appear as bands under the gene track, in the order opened, fixed while the samples scroll.
 Each band starts with a thin line holding its file name, and × at the right closes it. Contig
