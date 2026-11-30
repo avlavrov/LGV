@@ -20,9 +20,14 @@ user chose and the user's device.** LGV sends nothing anywhere by itself.
    (`UPDATE_URL`, no credentials or referrer; the answer is checked before use). No telemetry, no CDN, no
    fonts from the web. The local build carries a strict Content Security Policy
    (`default-src 'none'`, no `unsafe-eval`, connections only over HTTPS or to this computer).
-5. **Storage only for the display profile.** Tokens and links are never saved. Folders the user lets LGV read
-   (Chrome, Edge: to find the index next to a chosen file) are read only and kept in memory for the
-   session; they are never stored.
+5. **Little storage, no access kept.** Saved in the browser: the display profile; the last reference
+   (`lgv.lastRef`: a public preset, a link without a key — signed links with `X-Amz-*`, `sig`,
+   `token`, `key` and the like are not kept — or a file's name only); the places the file pickers open
+   in (IndexedDB `lgv-places`: a file or folder handle used only as the picker's `startIn`, which gives
+   no access by itself; permission is never requested for it). Tokens, links to samples and access to
+   files are never saved. Folders the user lets LGV read (Chrome, Edge: to find the index next to a
+   chosen file) are read only and kept in memory for the session. The audit allows storage only for
+   these keys.
 6. **Every file is untrusted.** Parsers check every read against the data's bounds, check sizes from
    the file against limits before allocating, verify checksums where the format has them, and turn
    any damage into a clear error instead of a crash or a hang. Heavy reading runs in Web Workers.

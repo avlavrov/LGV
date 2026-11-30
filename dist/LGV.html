@@ -299,7 +299,7 @@ body.bare .side { top: 0; }
       <div class="check"><input id="geneCanon" type="checkbox"><label for="geneCanon" data-i18n-title="tip.geneCanon" data-i18n="view.geneCanon"></label></div>
       <div class="check"><input id="geneAll" type="checkbox"><label for="geneAll" data-i18n-title="tip.geneAll" data-i18n="view.geneAll"></label></div>
       <div class="field"><label for="startRef" data-i18n-title="tip.startRef" data-i18n="view.startRef">At start open</label>
-        <select id="startRef"><option value="hg38">GRCh38 / hg38</option><option value="hg19">GRCh37 / hg19</option><option value="chm13">T2T-CHM13 v2.0</option><option value="demo" data-i18n="start.demo"></option><option value="none" data-i18n="start.none"></option></select></div>
+        <select id="startRef"><option value="last" data-i18n="start.last"></option><option value="hg38">GRCh38 / hg38</option><option value="hg19">GRCh37 / hg19</option><option value="chm13">T2T-CHM13 v2.0</option><option value="demo" data-i18n="start.demo"></option><option value="none" data-i18n="start.none"></option></select></div>
     </section>
     <section>
       <h2 data-i18n="view.profile">Profile</h2>
@@ -369,7 +369,7 @@ const STRINGS = {
     'ref.indexing': 'Indexing {name}: {done}', 'ref.indexed': 'Reference indexed in the browser: {name}, {n} sequences. To skip this step next time, add the .fai (samtools faidx).',
     'view.title': 'View',
     'view.reads': 'Reads', 'view.readHeight': 'Read height', 'view.colorBy': 'Color by',
-    'color.none': 'None', 'color.strand': 'Strand', 'color.fpStrand': 'First-of-pair strand', 'group.fpStrand': 'First-of-pair strand', 'g.fpFwd': 'First of pair on + strand', 'g.fpRev': 'First of pair on − strand', 'lbl.cov': 'coverage', 'lbl.reads': 'reads', 'tip.tog.cov': 'Show or hide the coverage of this sample (click again to bring it back)', 'tip.tog.reads': 'Show or hide the reads of this sample: the coverage then fills its place (click again to bring them back)', 'color.pair': 'Pair orientation and insert size', 'color.tag': 'Tag value',
+    'color.none': 'None', 'color.strand': 'Strand', 'color.fpStrand': 'First-of-pair strand', 'group.fpStrand': 'First-of-pair strand', 'g.fpFwd': 'First of pair on + strand', 'g.fpRev': 'First of pair on − strand', 'lbl.cov': 'coverage', 'tip.moveTrack': 'Drag up or down to move this track among the others', 'lbl.reads': 'reads', 'tip.tog.cov': 'Show or hide the coverage of this sample (click again to bring it back)', 'tip.tog.reads': 'Show or hide the reads of this sample: the coverage then fills its place (click again to bring them back)', 'color.pair': 'Pair orientation and insert size', 'color.tag': 'Tag value',
     'view.colorTag': 'Tag for color', 'view.bqShade': 'Fade low-quality bases', 'view.softClips': 'Show soft-clipped bases',
     'view.mq': 'MAPQ transparency', 'view.mqLow': 'From MQ', 'view.mqHigh': 'To MQ', 'view.mqTransp': 'Transparency at low MQ', 'view.mqHint': 'Works on top of any coloring.',
     'view.groupSort': 'Group and sort', 'view.groupBy': 'Group by',
@@ -396,7 +396,7 @@ const STRINGS = {
     'locus.genesGrch38': 'Genes are available for GRCh38: load the hg38 reference', 'locus.noContigGene': 'No sequence or MANE gene “{name}”',
     'gene.symbol': 'Gene', 'gene.set': 'Transcript', 'gene.loc': 'Gene span', 'gene.exons': 'Exons', 'gene.cds': 'Coding part', 'gene.where': 'Here', 'gene.exonN': 'exon {n} of {of}', 'gene.intronN': 'intron {n} of {of}', 'gene.zoom': 'Show whole gene', 'gene.exShort': 'ex{n}',
     'start.ref': 'Reference {name} is loaded. Type a gene or a locus, or open samples', 'start.refFailed': 'Could not load {name} (no connection?). The demo opened instead; the reference can be loaded under Open',
-    'view.showGenes': 'Gene track (MANE, GRCh38)', 'view.startRef': 'At start open', 'start.demo': 'Demo data', 'start.none': 'Nothing',
+    'view.showGenes': 'Gene track (MANE, GRCh38)', 'view.startRef': 'At start open', 'start.demo': 'Demo data', 'start.none': 'Nothing', 'start.last': 'The last reference', 'start.lastFile': 'The last reference was {name} from this computer: a page cannot open a file by itself.', 'start.lastFileBtn': 'Choose it again',
     'drop': 'Drop .bam / .cram files with their indexes',
     'menu.clips': 'Show soft-clipped bases',
     'card.leftAln': 'Left alignment', 'card.rightAln': 'Right alignment', 'card.readName': 'Read name', 'card.sample': 'Sample', 'card.rg': 'Read group',
@@ -500,7 +500,7 @@ const STRINGS = {
     'ref.indexing': 'Индексирую {name}: {done}', 'ref.indexed': 'Референс проиндексирован в браузере: {name}, последовательностей: {n}. Чтобы в следующий раз не ждать, добавьте .fai (samtools faidx).',
     'view.title': 'Вид',
     'view.reads': 'Риды', 'view.readHeight': 'Высота рида', 'view.colorBy': 'Раскраска',
-    'color.none': 'Без раскраски', 'color.strand': 'Цепь', 'color.fpStrand': 'Цепь первого рида пары', 'group.fpStrand': 'По цепи первого рида пары', 'g.fpFwd': 'Первый рид пары на цепи +', 'g.fpRev': 'Первый рид пары на цепи −', 'lbl.cov': 'покрытие', 'lbl.reads': 'риды', 'tip.tog.cov': 'Показать или скрыть покрытие этого образца (повторный клик возвращает)', 'tip.tog.reads': 'Показать или скрыть риды этого образца: покрытие займёт их место (повторный клик возвращает)', 'color.pair': 'Ориентация и размер вставки пары', 'color.tag': 'Значение тега',
+    'color.none': 'Без раскраски', 'color.strand': 'Цепь', 'color.fpStrand': 'Цепь первого рида пары', 'group.fpStrand': 'По цепи первого рида пары', 'g.fpFwd': 'Первый рид пары на цепи +', 'g.fpRev': 'Первый рид пары на цепи −', 'lbl.cov': 'покрытие', 'tip.moveTrack': 'Перетащите вверх или вниз, чтобы переместить дорожку среди других', 'lbl.reads': 'риды', 'tip.tog.cov': 'Показать или скрыть покрытие этого образца (повторный клик возвращает)', 'tip.tog.reads': 'Показать или скрыть риды этого образца: покрытие займёт их место (повторный клик возвращает)', 'color.pair': 'Ориентация и размер вставки пары', 'color.tag': 'Значение тега',
     'view.colorTag': 'Тег раскраски', 'view.bqShade': 'Бледнее при низком качестве основания', 'view.softClips': 'Показывать soft clip',
     'view.mq': 'Прозрачность по MAPQ', 'view.mqLow': 'От MQ', 'view.mqHigh': 'До MQ', 'view.mqTransp': 'Прозрачность при низком MQ', 'view.mqHint': 'Работает поверх любой раскраски.',
     'view.groupSort': 'Группировка и сортировка', 'view.groupBy': 'Группировать',
@@ -527,7 +527,7 @@ const STRINGS = {
     'locus.genesGrch38': 'Гены доступны для GRCh38: загрузите референс hg38', 'locus.noContigGene': 'Нет последовательности или гена MANE «{name}»',
     'gene.symbol': 'Ген', 'gene.set': 'Транскрипт', 'gene.loc': 'Границы гена', 'gene.exons': 'Экзонов', 'gene.cds': 'Кодирующая часть', 'gene.where': 'Здесь', 'gene.exonN': 'экзон {n} из {of}', 'gene.intronN': 'интрон {n} из {of}', 'gene.zoom': 'Показать весь ген', 'gene.exShort': 'экз{n}',
     'start.ref': 'Референс {name} загружен. Введите ген или локус либо откройте образцы', 'start.refFailed': 'Не удалось загрузить {name} (нет связи?). Открыто демо; референс можно загрузить в «Открыть»',
-    'view.showGenes': 'Дорожка генов (MANE, GRCh38)', 'view.startRef': 'При запуске открывать', 'start.demo': 'Демо-данные', 'start.none': 'Ничего',
+    'view.showGenes': 'Дорожка генов (MANE, GRCh38)', 'view.startRef': 'При запуске открывать', 'start.demo': 'Демо-данные', 'start.none': 'Ничего', 'start.last': 'Последний референс', 'start.lastFile': 'Последний референс — {name} с этого компьютера: страница не может сама открыть файл.', 'start.lastFileBtn': 'Выбрать его снова',
     'drop': 'Отпустите файлы .bam / .cram с индексами',
     'menu.clips': 'Показывать soft clip',
     'card.leftAln': 'Левое выравнивание', 'card.rightAln': 'Правое выравнивание', 'card.readName': 'Имя рида', 'card.sample': 'Образец', 'card.rg': 'Группа ридов',
@@ -5669,7 +5669,7 @@ const DEFAULT_PROFILE = {
   trackMinHeight: 240,
   showGenes: true,               // MANE transcripts under the reference (GRCh38 only)
   geneSets: { canonical: false, all: false }, // Ensembl gene tracks (bigBed, read by region from LGV's site)
-  startReference: 'hg38',        // opened at start: hg38 | hg19 | chm13 | demo | none           // px: with many samples each keeps at least this height; the view scrolls
+  startReference: 'last',        // opened at start: last (the last one opened; GRCh38 before any) | hg38 | hg19 | chm13 | demo | none           // px: with many samples each keeps at least this height; the view scrolls
   downsample: { enabled: true, maxReads: 100, window: 50 }, // like IGV: reads kept per window; coverage counts all
   maxReads: 300000,
   maxLoadMB: 64,                 // windows with more compressed alignment data ask before loading
@@ -5687,6 +5687,8 @@ function mergeProfile(base, over) {
   // up to profile v2 the setting was the opacity of low-MAPQ reads
   const mq = over && over.mapqAlpha;
   if (mq && typeof mq === 'object' && typeof mq.minAlpha === 'number' && mq.transparency === undefined) over = Object.assign({}, over, { mapqAlpha: Object.assign({}, mq, { transparency: 1 - mq.minAlpha }) });
+  // up to profile v4 GRCh38 was the default at start; now the last reference (GRCh38 before any)
+  if (over && (over.version || 0) < 5 && over.startReference === 'hg38') over = Object.assign({}, over, { startReference: 'last' });
   for (const k of Object.keys(over || {})) {
     if (!Object.prototype.hasOwnProperty.call(base, k)) continue; // own keys only: "__proto__" or "constructor" from a pasted profile are ignored
     if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) out[k] = Object.assign({}, base[k], over[k] && typeof over[k] === 'object' ? over[k] : {});
@@ -5700,7 +5702,7 @@ const PROFILE_RULES = {
   readHeight: [1, 24], 'mapqAlpha.low': [0, 255], 'mapqAlpha.high': [0, 255], 'mapqAlpha.transparency': [0, 1],
   'filters.minMapq': [0, 255], 'coverage.height': [14, 400], 'coverage.alleleThreshold': [0, 1],
   'downsample.maxReads': [1, 100000], 'downsample.window': [1, 1000000], maxReads: [1000, 5000000],
-  maxLoadMB: [1, 4096], readWindowKb: [1, 1000], trackMinHeight: [80, 2000], startReference: ['hg38', 'hg19', 'chm13', 'demo', 'none'], 'pairs.maxSpan': [0, 10000000], version: [0, 1000],
+  maxLoadMB: [1, 4096], readWindowKb: [1, 1000], trackMinHeight: [80, 2000], startReference: ['last', 'hg38', 'hg19', 'chm13', 'demo', 'none'], 'pairs.maxSpan': [0, 10000000], version: [0, 1000],
   colorBy: ['none', 'strand', 'fpStrand', 'pair', 'tag'], groupBy: ['none', 'strand', 'fpStrand', 'pair', 'tag', 'firstOfPair'],
   sortBy: ['start', 'base', 'mapq', 'strand', 'insert'], language: ['en', 'ru'],
   colorTag: /^[A-Za-z][A-Za-z0-9]$/, groupTag: /^[A-Za-z][A-Za-z0-9]$/,
@@ -5727,7 +5729,7 @@ if (P.version < 4) {
   if (P.version < 2 && P.readHeight === 8) P.readHeight = 10;
   // v4: MAPQ transparency defaults 0 / 40 / 50%; a profile still on the old defaults (0 / 30 / 80%) takes the new ones
   const m = P.mapqAlpha; if (m.low === 0 && m.high === 30 && Math.abs(m.transparency - 0.8) < 1e-9) P.mapqAlpha = { low: 0, high: 40, transparency: 0.5 };
-  P.version = 4; try { localStorage.setItem(PROFILE_KEY, JSON.stringify(P)); } catch (e) { /* storage unavailable */ } }
+  P.version = 5; try { localStorage.setItem(PROFILE_KEY, JSON.stringify(P)); } catch (e) { /* storage unavailable */ } }
 function saveProfile() { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(P)); } catch (e) { /* storage unavailable: the profile lives until reload */ } }
 
 // ======================= State =======================
@@ -5865,7 +5867,7 @@ let W = 0, H = 0, DPR = 1, FULL_W = 0; // W: width of the current panel; FULL_W:
 
 // track geometry (CSS px)
 const RULER_H = 26, REF_H = 14;
-function covTop() { return panelHdr() + RULER_H + REF_H + geneH() + annH() + 4; } // where the samples begin
+function covTop() { return panelHdr() + RULER_H + REF_H + geneH() + 4; } // where the stack (annotation tracks and samples) begins
 // ---- gene track (MANE, GRCh38): a fixed band under the reference sequence ----
 const GENE_ROW = 16, GENE_H = 2 * GENE_ROW + 2;
 // The bundled genes are GRCh38: shown only when the coordinates are GRCh38 (chr1 of its length).
@@ -5878,24 +5880,42 @@ function genesActive() {
 function geneH() { return P.showGenes && genesActive() ? GENE_H : 0; }
 function geneTop() { return panelHdr() + RULER_H + REF_H + 2; }
 function groupGap() { return P.groupBy === 'none' ? 0 : 20; }
-// Vertical place of track i: the space under the ruler is shared equally. With one track there is
-// no header and the layout is the same as before tracks existed.
-// When the samples do not fit at their minimum height, they are stacked taller than the view and the
-// whole stack scrolls under the fixed ruler (S.vscroll, shared by all panels).
-function trackSlot() { const N = Math.max(1, S.tracks.length), avail = H - covTop(); return N > 1 ? Math.max(avail / N, P.trackMinHeight) : avail; }
-function tracksHeight() { return trackSlot() * Math.max(1, S.tracks.length); }
+// ---- The stack under the fixed ruler, reference and MANE gene track: annotation tracks and samples
+// in the order the user sets (each is dragged up or down by its name line; S.order). A new annotation
+// track goes above the first sample, a new sample to the end. Annotation tracks keep their own height;
+// the samples share the rest of the view equally, but not below their minimum height: then the stack
+// is taller than the view and scrolls under the fixed ruler (S.vscroll, shared by all panels).
+function stackItems() {
+  const ord = S.order || (S.order = []), hid = S.hiddenTracks || [];
+  for (let k = ord.length - 1; k >= 0; k--) { const o = ord[k]; if (!S.tracks.includes(o) && !hid.includes(o) && !ANN.tracks.includes(o)) ord.splice(k, 1); }
+  for (const a of ANN.tracks) if (!ord.includes(a)) { const k = ord.findIndex(o => !!o.bam); if (k < 0) ord.push(a); else ord.splice(k, 0, a); }
+  for (const T of S.tracks) if (!ord.includes(T)) ord.push(T);
+  const vis = annVis();
+  return ord.filter(o => o.bam ? S.tracks.includes(o) : vis.includes(o));
+}
+function stackLayout() {
+  const items = stackItems(), avail = H - covTop(), y = new Map();
+  let ann = 0, n = 0; for (const o of items) if (o.bam) n++; else ann += annHeight(o) + 2;
+  // one sample alone takes the whole rest of the view (as before there were several)
+  const slot = n > 1 ? Math.max((avail - ann) / n, P.trackMinHeight) : ann ? Math.max(avail - ann, P.trackMinHeight) : avail;
+  let at = 0; for (const o of items) { y.set(o, at); at += o.bam ? slot : annHeight(o) + 2; }
+  return { items, y, slot, total: Math.max(at, n ? 0 : avail), first: items[0], last: items[items.length - 1] };
+}
+function trackSlot() { return stackLayout().slot; }
+function tracksHeight() { return stackLayout().total; }
 function clampVScroll() { S.vscroll = Math.max(0, Math.min(tracksHeight() - (H - covTop()), S.vscroll || 0)); }
 function vscrollBy(d) { const v = S.vscroll || 0; S.vscroll = v + d; clampVScroll(); if (S.vscroll !== v) draw(); return S.vscroll - v; }
 function trackGeom(i) {
-  const N = Math.max(1, S.tracks.length), top = covTop(), slot = trackSlot(), y0 = top + i * slot - (S.vscroll || 0);
+  const L = stackLayout(), T = S.tracks[i], top = covTop(), slot = L.slot;
+  const y0 = top + (L.y.has(T) ? L.y.get(T) : L.total) - (S.vscroll || 0);
   // every sample, also a single one, is named in a small label at the top of its reads (it may cover
   // a row or two), with × on the right; there is no separate header row
-  const lbl = S.tracks.length > 0, top0 = y0 + (i > 0 ? 3 : 0), T = S.tracks[i];
-  const end = y0 + slot - (i < N - 1 ? 4 : 0);
+  const lbl = S.tracks.length > 0, top0 = y0 + (L.first !== T ? 3 : 0);
+  const end = y0 + slot - (L.last !== T ? 4 : 0);
   // a sample can hide its coverage or its reads (the toggles in its label): hidden coverage takes no
   // room; with the reads hidden the coverage fills the slot and the label stays under it
   const noCov = !!(T && T.hideCov), noReads = !!(T && T.hideReads);
-  let covH = noCov ? 0 : N > 1 ? Math.max(14, Math.min(P.coverage.height, Math.round(slot * 0.3))) : P.coverage.height;
+  let covH = noCov ? 0 : S.tracks.length > 1 ? Math.max(14, Math.min(P.coverage.height, Math.round(slot * 0.3))) : P.coverage.height;
   const ct = top0;
   if (noReads && !noCov) covH = Math.max(covH, Math.min(400, end - ct - LABEL_H - 8));
   const rt = noCov ? ct : ct + covH + 6;
@@ -6758,13 +6778,15 @@ function renderPanel(pn, tp) {
   let n = performance.now(); add('reads', n - tl); tl = n;
   ctx.save(); ctx.translate(pn.x0, 0); ctx.beginPath(); ctx.rect(0, 0, pn.w, H); ctx.clip();
   const part = (k, f) => { f(); const m = performance.now(); add(k, m - tl); tl = m; };
-  part('ruler', () => { ctx.save(); ctx.translate(0, panelHdr()); drawRuler(); drawRefTrack(); ctx.restore(); drawGenes(pn); drawAnnTracks(pn); });
+  part('ruler', () => { ctx.save(); ctx.translate(0, panelHdr()); drawRuler(); drawRefTrack(); ctx.restore(); drawGenes(pn); });
   drawRubber();
   // tracks: below the ruler only, and only those in sight
   ctx.save(); ctx.beginPath(); ctx.rect(0, covTop(), pn.w, H - covTop()); ctx.clip();
   const inSight = i => { const g = trackGeom(i); return g.end > covTop() && g.y0 < H; };
+  part('tracks', () => drawAnnTracks(pn));
   part('coverage', () => S.tracks.forEach((T, i) => { if (inSight(i)) drawCoverage(T, trackGeom(i)); }));
   part('labels', () => S.tracks.forEach((T, i) => { if (!inSight(i)) return; const g = trackGeom(i); drawReadsOverlay(T, g); drawTrackHeader(T, i, g); }));
+  drawMoveMark();
   ctx.restore();
   ctx.restore();
 }
@@ -6945,6 +6967,7 @@ function drawTrackHeader(T, i, g) {
   const maxW = W - (last ? 44 + togW : 16);
   while (label.length > 4 && ctx.measureText(label).width > maxW) label = label.slice(0, -2);
   const lw = ctx.measureText(label).width;
+  T._lblW = lw + 12; // the name is the handle that moves the sample up or down
   ctx.fillStyle = COL.css.panel; ctx.globalAlpha = 0.88; ctx.fillRect(2, g.readsTop + 1, lw + 10, LABEL_H - 1); ctx.globalAlpha = 1;
   ctx.fillStyle = COL.css.fg; ctx.fillText(label, 7, y + 0.5);
   if (T._tog) for (const b of T._tog) {
@@ -7217,8 +7240,42 @@ const clampX = x => Math.max(0, Math.min(W, x));
 function setActive(pn) { if (S.active !== pn) { S.active = pn; syncLocus(); draw(); } }
 // Hints for the parts of the canvas that do something on click: the browser's own tooltip, which
 // shows only after the pointer rests for a moment, never while moving; none over the reads.
+// ---- Moving tracks up and down: an annotation track by its name line, a sample by its name label
+// (not by ×, nor by the coverage / reads switches). The item is dropped between the others; nothing is
+// reloaded.
+function moveHandle(L) {
+  if (stackItems().length < 2) return null;
+  const lastPn = CUR === S.panels[S.panels.length - 1];
+  const a = annAt(L.y);
+  if (a) return a.lbl && !(lastPn && L.x > W - 24) ? a : null;
+  const ti = trackAtY(L.y); if (ti < 0) return null;
+  const g = trackGeom(ti), T = S.tracks[ti];
+  if (!g.lbl || L.y < g.readsTop || L.y >= g.readsTop + LABEL_H || L.x > (T._lblW || 0)) return null;
+  return T;
+}
+function dropIndex(y) {
+  const L = stackLayout(), top = covTop() - (S.vscroll || 0); let k = 0;
+  for (const o of L.items) { const y0 = top + L.y.get(o), h = o.bam ? L.slot : annHeight(o) + 2; if (y > y0 + h / 2) k++; }
+  return k;
+}
+function moveTrack(item, k) {
+  const L = stackLayout(), ord = S.order, tgt = L.items[k];
+  if (tgt === item || L.items[k - 1] === item) return; // dropped where it was
+  ord.splice(ord.indexOf(item), 1);
+  if (tgt) ord.splice(ord.indexOf(tgt), 0, item); else ord.splice(ord.indexOf(L.items[L.items.length - 1]) + 1, 0, item);
+  clampVScroll(); draw();
+}
+function drawMoveMark() {
+  const m = S.moving; if (!m || !m.on) return;
+  const L = stackLayout(), top = covTop() - (S.vscroll || 0), k = dropIndex(m.y);
+  const y0 = top + L.y.get(m.item), h = m.item.bam ? L.slot : annHeight(m.item) + 2;
+  ctx.save(); ctx.fillStyle = COL.css.accent; ctx.globalAlpha = 0.08; ctx.fillRect(0, y0, W, h); ctx.globalAlpha = 1;
+  const y = k < L.items.length ? top + L.y.get(L.items[k]) : top + L.total;
+  ctx.fillRect(0, Math.max(covTop(), Math.min(H - 3, y - 1.5)), W, 3); ctx.restore();
+}
 function zoneOf(L) {
   if (L.y < panelHdr()) return '';
+  if (moveHandle(L)) return 'tip.moveTrack';
   if (inRuler(L.y)) return 'tip.ruler';
   if (inGenes(L.y)) return 'tip.genes';
   { const a = annAt(L.y); if (a) return a.lbl && L.x > W - 24 && CUR === S.panels[S.panels.length - 1] ? 'tip.closeTrack' : a.kind === 'signal' ? 'tip.signal' : 'tip.ann'; }
@@ -7243,6 +7300,7 @@ stage.addEventListener('pointerdown', e => {
   if (L.y < panelHdr()) { if (L.x > W - 22) closePanel(pn); return; } // a panel's header: × closes it
   stage.setPointerCapture(e.pointerId);
   if (inRuler(L.y)) { S.rubber = { x0: clampX(L.x), x1: clampX(L.x), moved: false }; draw(); return; }
+  { const item = moveHandle(L); if (item) { drag = { pn, x: e.clientX, y: e.clientY, move: item, moved: false }; return; } }
   const ti = trackAtY(L.y), T = S.tracks[ti];
   drag = { pn, x: e.clientX, y: e.clientY, sx: S.view.start, T, ti, sc: T ? T.scroll : 0, vs: S.vscroll || 0, moved: false, inReads: !!T && L.y > trackGeom(ti).readsTop };
 });
@@ -7255,9 +7313,14 @@ stage.addEventListener('pointermove', e => {
     if (Math.abs(S.rubber.x1 - S.rubber.x0) > 3) S.rubber.moved = true;
     draw(); return;
   }
-  if (!drag) { if (!S.contigs || !onCanvas(e)) { stage.style.cursor = ''; return; } if (e.offsetY < ideoH()) { stage.style.cursor = 'pointer'; zoneTip('tip.ideo'); return; } const L = local(e); stage.style.cursor = inRuler(L.y) ? 'crosshair' : L.y < panelHdr() && L.x > W - 22 ? 'pointer' : ''; zoneTip(zoneOf(L)); return; }
+  if (!drag) { if (!S.contigs || !onCanvas(e)) { stage.style.cursor = ''; return; } if (e.offsetY < ideoH()) { stage.style.cursor = 'pointer'; zoneTip('tip.ideo'); return; } const L = local(e); stage.style.cursor = inRuler(L.y) ? 'crosshair' : L.y < panelHdr() && L.x > W - 22 ? 'pointer' : moveHandle(L) ? 'grab' : ''; zoneTip(zoneOf(L)); return; }
   if (!S.panels.includes(drag.pn)) { drag = null; return; }
   usePanel(drag.pn);
+  if (drag.move) { // moving a track: follows the pointer, dropped on release
+    if (!drag.moved && Math.abs(e.clientY - drag.y) > 4) { drag.moved = true; stage.style.cursor = 'grabbing'; }
+    if (drag.moved) { S.moving = { item: drag.move, y: local(e).y, on: true }; draw(); }
+    return;
+  }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 3) { if (!drag.moved) stage.style.cursor = 'grabbing'; drag.moved = true; }
   if (!drag.moved) return;
@@ -7267,7 +7330,7 @@ stage.addEventListener('pointermove', e => {
   requestLoad(); draw(); syncLocus();
 });
 stage.addEventListener('pointercancel', () => { ideoDrag = false; });
-stage.addEventListener('pointercancel', () => { for (const p of S.panels) p.rubber = null; drag = null; stage.style.cursor = ''; draw(); });
+stage.addEventListener('pointercancel', () => { for (const p of S.panels) p.rubber = null; drag = null; S.moving = null; stage.style.cursor = ''; draw(); });
 stage.addEventListener('pointerup', e => {
   if (ideoDrag) { ideoDrag = false; return; }
   const rp = S.panels.find(p => p.rubber);
@@ -7281,6 +7344,7 @@ stage.addEventListener('pointerup', e => {
   }
   if (!drag) return;
   const d = drag; drag = null; stage.style.cursor = '';
+  if (d.move && d.moved) { const m = S.moving; S.moving = null; if (m && S.panels.includes(d.pn)) { usePanel(d.pn); moveTrack(d.move, dropIndex(m.y)); } else draw(); return; }
   if (!S.panels.includes(d.pn)) return;
   usePanel(d.pn);
   if (!d.moved) onClick(e.offsetX - d.pn.x0, e.offsetY, e.offsetX);
@@ -7814,7 +7878,7 @@ function askFolder(missing, files, fromFolder) {
     try { dir = await showDirectoryPicker({ id: 'lgv-data', mode: 'read', startIn: withHandle ? withHandle._h : lastPick || 'documents' }); }
     catch (e) { return; } // closed without choosing
     if (!(await dirHolds(dir, missing[0]))) { toast(t('files.dirWrong', { name: missing[0].name }), true); return; }
-    grantedDirs.push(dir); lastPick = dir;
+    grantedDirs.push(dir); setDataPlace(dir);
     openLocalFiles(files, fromFolder);
   };
 }
@@ -7877,7 +7941,7 @@ async function droppedFiles(dt) {
   const entries = [...dt.items].map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
   if (!entries.some(e => e.isDirectory)) {
     const files = [...dt.files], hs = await Promise.all(hp);
-    hs.forEach(h => { if (!h) return; lastPick = h; if (h.kind === 'directory') grantedDirs.push(h); else { const f = files.find(x => x.name === h.name); if (f) f._h = h; } });
+    hs.forEach(h => { if (!h) return; setDataPlace(h); if (h.kind === 'directory') grantedDirs.push(h); else { const f = files.find(x => x.name === h.name); if (f) f._h = h; } });
     return { files, folder: false };
   }
   const out = [];
@@ -7972,13 +8036,39 @@ async function openReference(ref, opts) {
     S.view.refId = 0; S.view.start = 0; S.viewSet = false; NAV.back = []; NAV.fwd = []; updateNavBtns();
     if (!opts.noGoto) { goto(0, 0, Math.min(S.contigs[0].len, 1000)); S.viewSet = true; }
     applyGeneSets(); // Ensembl gene tracks follow the genome (GRCh38 only)
+    rememberRef(ref);
     return true;
   } catch (e) { toast(t('ref.failed', { msg: errText(e) })); return false; }
   finally { refBusy = false; }
 }
+// ---- The last reference (this browser): which genome and from where, to open it at start ----
+// A public preset or a link opens by itself. A link carrying a key (a signed link: X-Amz-Signature,
+// sig, token…) is not kept: it holds a password and expires anyway. A file from disk cannot open by
+// itself (a page may not open files on its own): LGV names it and offers to choose it again, the
+// picker opening in its folder. Kept apart from the display profile, so it is not copied with it.
+const LASTREF_KEY = 'lgv.lastRef';
+const SECRET_Q = /[?&](x-amz-[a-z-]+|signature|sig|token|access_token|api_?key|key|auth|expires|se|sp|sv)=/i;
+function getLastRef() { try { const v = JSON.parse(localStorage.getItem(LASTREF_KEY) || 'null'); return v && typeof v === 'object' && typeof v.kind === 'string' ? v : null; } catch (e) { return null; } }
+function rememberRef(ref) {
+  let v = null;
+  if (ref.fa instanceof UrlSource) {
+    const u = ref.fa.url, pre = Object.keys(REF_PRESETS).find(k => REF_PRESETS[k].fa === u);
+    if (pre) v = { kind: 'preset', key: pre };
+    else if (okLink(u) && !SECRET_Q.test(u) && !Object.keys(ref.fa.headers || {}).length) v = { kind: 'url', url: u };
+  } else if (ref.fa && ref.fa.blob) v = { kind: 'file', name: String(ref.fa.name).slice(0, 300) };
+  try { if (v) localStorage.setItem(LASTREF_KEY, JSON.stringify(v)); else localStorage.removeItem(LASTREF_KEY); } catch (e) { /* storage unavailable */ }
+}
+// Choose the last reference file again (a click: the browser asks the user to pick it).
+async function reopenRefFile() {
+  if (FSA) { const files = await pickFiles(() => $('pickRef').click(), true); if (!files) return; const r = pickRefFiles(files); if (!r) { toast(t('ref.failed', { msg: t('err.faEmpty') })); return; } openReference(r); }
+  else $('pickRef').click();
+}
 function updateRefInfo() {
   const el = $('refInfo'); if (!el) return;
   el.textContent = S.fasta ? t('ref.current', { name: S.fasta.name }) : t('ref.none');
+  // no reference yet and the last one was a file: offer it here too
+  const v = !S.fasta && getLastRef();
+  if (v && v.kind === 'file') { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t('start.lastFileBtn') + ': ' + v.name; b.onclick = reopenRefFile; el.append(' ', b); }
 }
 $('pickRef').onchange = e => { const r = pickRefFiles(e.target.files); e.target.value = ''; if (!r) { toast(t('ref.failed', { msg: t('err.faEmpty') })); return; } openReference(r); };
 $('refPreset').onchange = e => { const p = REF_PRESETS[e.target.value]; if (p) $('refUrl').value = p.fa; };
@@ -8101,13 +8191,22 @@ $('pickFiles').onchange = e => { if (e.target.files.length) openLocalFiles(e.tar
 // Chrome, Edge: the browser's own pickers, which open where the last file or folder was chosen in
 // this session (the place is kept in memory only; the browser's own memory of it does not work for a
 // page opened from disk), and give handles, so the folder can be asked for when an index is missing.
-let lastPick = null;
-const pickerAt = o => (lastPick ? Object.assign(o, { startIn: lastPick }) : o);
-async function pickFiles(fallback) {
+let lastPick = null, refPick = null;
+const pickerAt = (o, at) => ((at = at || lastPick) ? Object.assign(o, { startIn: at }) : o);
+// The places of the last data and reference files are kept in this browser (IndexedDB) between
+// sessions, so the pickers open there. A place only says where a picker opens: it gives no access to
+// any file (that needs the user's choice or permission every time).
+const PLACE_DB = 'lgv-places';
+function placeDb() { return new Promise((res, rej) => { const r = indexedDB.open(PLACE_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function savePlace(k, h) { try { if (!h) return; const db = await placeDb(); db.transaction('p', 'readwrite').objectStore('p').put(h, k); } catch (e) { /* storage unavailable: this session only */ } }
+async function loadPlace(k) { try { const db = await placeDb(); return await new Promise(res => { const q = db.transaction('p').objectStore('p').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
+function setDataPlace(h) { lastPick = h; savePlace('data', h); }
+if (FSA) { loadPlace('data').then(h => { if (h && !lastPick) lastPick = h; }); loadPlace('ref').then(h => { if (h && !refPick) refPick = h; }); }
+async function pickFiles(fallback, forRef) {
   let hs;
-  try { hs = await showOpenFilePicker(pickerAt({ multiple: true, id: 'lgv-data' })); }
+  try { hs = await showOpenFilePicker(pickerAt({ multiple: true, id: forRef ? 'lgv-ref' : 'lgv-data' }, forRef ? refPick || lastPick : lastPick)); }
   catch (err) { if (err.name !== 'AbortError') fallback(); return null; } // not allowed here (an embedded page): the plain picker
-  lastPick = hs[0];
+  if (forRef) { refPick = hs[0]; savePlace('ref', hs[0]); } else setDataPlace(hs[0]);
   return Promise.all(hs.map(async h => { const f = await h.getFile(); f._h = h; return f; }));
 }
 // Files LGV can open in a folder handle and its subfolders (a few levels), each with its handle.
@@ -8127,14 +8226,14 @@ async function dirFiles(dir, depth, budget) {
 const fsaLabel = (id, run) => document.querySelectorAll(`label[for="${id}"]`).forEach(lb => lb.addEventListener('click', e => { if (!FSA) return; e.preventDefault(); run(); }));
 fsaLabel('pickFiles', async () => { const files = await pickFiles(() => $('pickFiles').click()); if (files) openLocalFiles(files); });
 fsaLabel('pickRef', async () => {
-  const files = await pickFiles(() => $('pickRef').click()); if (!files) return;
+  const files = await pickFiles(() => $('pickRef').click(), true); if (!files) return;
   const r = pickRefFiles(files); if (!r) { toast(t('ref.failed', { msg: t('err.faEmpty') })); return; } openReference(r);
 });
 fsaLabel('pickFolder', async () => {
   let dir;
   try { dir = await showDirectoryPicker(pickerAt({ id: 'lgv-data', mode: 'read' })); }
   catch (err) { if (err.name !== 'AbortError') $('pickFolder').click(); return; }
-  lastPick = dir; grantedDirs.push(dir);
+  setDataPlace(dir); grantedDirs.push(dir);
   openLocalFiles(await dirFiles(dir, 0), true);
 });
 $('pickFolder').onchange = e => { if (e.target.files.length) openLocalFiles(e.target.files, true); e.target.value = ''; };
@@ -8236,6 +8335,13 @@ let toastTimer = 0;
 // a click closes a message, but not one that selects its text (to copy it) or follows its link
 $('toast').onpointerenter = () => clearTimeout(toastTimer); // stays while the pointer is on it
 $('toast').onclick = e => { if (e.target.closest('a') || String(getSelection && getSelection()).trim()) return; $('toast').hidden = true; };
+// A message with one action button (e.g. choose the last reference file again).
+function toastAction(msg, label, run) {
+  const el = $('toast');
+  el.innerHTML = `<span>${esc(msg)} <button class="btn" id="toastAct">${esc(label)}</button></span><button class="toast-x" aria-label="${esc(t('btn.close'))}">×</button>`;
+  $('toastAct').onclick = e => { e.stopPropagation(); el.hidden = true; run(); };
+  el.hidden = false; clearTimeout(toastTimer);
+}
 function toast(msg, sticky) {
   const el = $('toast');
   el.innerHTML = `<span>${esc(msg)}</span><button class="toast-x" aria-label="${esc(t('btn.close'))}">×</button>`;
@@ -8377,9 +8483,12 @@ function renderTypeChips() {
     return b;
   }));
 }
-function annH() { return annVis().reduce((h, a) => h + annHeight(a) + 2, 0); }
-function annTopOf(a) { let y = geneTop() + geneH(); for (const b of annVis()) { if (b === a) return y; y += annHeight(b) + 2; } return y; }
-function annAt(y) { let y0 = geneTop() + geneH(); for (const a of annVis()) { const h = annHeight(a); if (y >= y0 && y < y0 + h + 2) return Object.assign(a, { y0, lbl: y < y0 + ANN_HDR }); y0 += h + 2; } return null; }
+function annTopOf(a) { const L = stackLayout(); return covTop() + (L.y.get(a) || 0) - (S.vscroll || 0); }
+function annAt(y) {
+  if (y < covTop()) return null; // under the fixed ruler
+  for (const a of annVis()) { const y0 = annTopOf(a), h = annHeight(a); if (y >= y0 && y < y0 + h + 2) return Object.assign(a, { y0, lbl: y < y0 + ANN_HDR }); }
+  return null;
+}
 async function openTracks(srcs) {
   for (const src of srcs) {
     const key = sourceKey(src);
@@ -8426,9 +8535,9 @@ function drawAnnTracks(pn) {
   const name = S.contigs[S.view.refId].name, vs = S.view.start, ve = viewEnd(), bpp = S.view.bpPerPx, px = p => (p - vs) / bpp;
   const last = CUR === S.panels[S.panels.length - 1];
   pn.annHits = pn.annHits || new Map();
-  let y0 = geneTop() + geneH();
   for (const a of annVis()) {
-    const h = annHeight(a), hits = [];
+    const h = annHeight(a), hits = [], y0 = annTopOf(a);
+    if (y0 > H || y0 + h < covTop()) { pn.annHits.set(a.id, []); continue; } // scrolled out of sight
     ctx.save(); ctx.beginPath(); ctx.rect(0, y0, W, h); ctx.clip();
     const fy = y0 + ANN_HDR, fh = h - ANN_HDR, list = a.kind === 'signal' ? null : a.ix.query(name, Math.floor(vs), Math.ceil(ve));
     let extra = '';
@@ -8463,7 +8572,6 @@ function drawAnnTracks(pn) {
     ctx.strokeStyle = COL.css.line; ctx.beginPath(); ctx.moveTo(0, y0 + h + 0.5); ctx.lineTo(W, y0 + h + 0.5); ctx.stroke();
     ctx.restore();
     pn.annHits.set(a.id, hits);
-    y0 += h + 2;
   }
 }
 // Features in two rows (like the gene track): blocks as exons, thick part as coding, name below.
@@ -8615,9 +8723,19 @@ async function startup() {
   if (mane && mane.textContent.trim()) loadGenes(mane.textContent.trim()).then(() => { S._g38 = null; draw(); }).catch(e => console.error(e));
   const L = launchParams();
   if (L) { openLaunch(L); return; }
-  const what = P.startReference;
+  let what = P.startReference, pr = null;
+  if (what === 'last') {
+    const v = getLastRef();
+    if (v && v.kind === 'file') { // after the graphics warning, if there is one, so it is not covered
+      const ask = () => { if (!S.fasta) toastAction(t('start.lastFile', { name: v.name }), t('start.lastFileBtn'), reopenRefFile); };
+      if (GL_SOFTWARE) setTimeout(ask, 1800); else ask();
+      return;
+    }
+    if (v && v.kind === 'url' && okLink(v.url)) pr = { fa: v.url, label: urlPath(v.url).split('/').pop() || v.url };
+    else what = v && v.kind === 'preset' && REF_PRESETS[v.key] ? v.key : 'hg38';
+  }
   if (what === 'demo') { openDemo(); return; }
-  const pr = REF_PRESETS[what]; if (!pr) return;
+  pr = pr || REF_PRESETS[what]; if (!pr) return;
   $('refUrl').value = pr.fa;
   const ok = await openReference({ fa: new UrlSource(pr.fa), fai: new UrlSource(addSuffix(pr.fa, '.fai')) }, { quiet: true, noGoto: true, ifIdle: true });
   if (ok === 'busy') return; // the user opened something first
@@ -8728,7 +8846,7 @@ function saveSnapshot() {
 $('snapBtn').onclick = saveSnapshot;
 
 // ======================= About =======================
-const LGV_INFO = { version: '0.9.0', build: '2026-11-28', buildId: '2026-11-28T14:56:22.267Z', hash: '6fc3206783d1', mane: 'v1.5' };
+const LGV_INFO = { version: '0.9.0', build: '2026-11-30', buildId: '2026-11-30T08:49:44.949Z', hash: 'd6862cfd14f5', mane: 'v1.5' };
 // ---- Update check: a copy of LGV.html opened from disk (or anywhere but LGV's site) asks LGV's site
 // once for its version.json (the build time only; nothing about the user or the data is sent). When
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.

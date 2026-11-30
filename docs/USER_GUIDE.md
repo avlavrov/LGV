@@ -36,8 +36,13 @@ Open **https://avlavrov.github.io/LGV/** (always the latest version) or a saved 
 them, see 3.1). At start LGV loads the **GRCh38 / hg38** reference (sequence only, from the IGV
 team's public storage) and opens on BRCA1. A short message confirms the reference is loaded.
 
-- What opens at start is set in **View → At start open**: GRCh38, GRCh37, T2T-CHM13, the demo data,
-  or nothing.
+- What opens at start is set in **View → At start open**: **the last reference** (the default),
+  GRCh38, GRCh37, T2T-CHM13, the demo data, or nothing. The last reference is the one opened last in
+  this browser: a public genome or a link opens by itself (GRCh38 before any other was opened); a
+  file from this computer cannot (a page may not open files on its own), so LGV names it and offers
+  **Choose it again**, the picker opening in its folder (also in Open → Reference). A link carrying a
+  key (a signed link: `X-Amz-Signature`, `sig`, `token`…) is not remembered: it holds a password and
+  expires anyway.
 - Without an internet connection the reference cannot load; LGV then opens the built-in demo data
   (a synthetic contig `demo` with example variants) and says so.
 - The interface is in English; Russian is under **View → Language**.
@@ -89,8 +94,9 @@ Press **Open**.
   samples first shows a list to pick from (the first four are ticked).
 - **Drag and drop** files or a folder onto the screen works the same way.
 
-In Chrome and Edge every file and folder picker opens in the folder used last (until the page is
-closed), since data usually lie in the same place.
+In Chrome and Edge every file and folder picker opens in the folder used last, also after the page
+is reopened (the data folder and the reference folder separately), since data usually lie in the
+same place. Only the place is kept: it gives no access to the files, each is still chosen by you.
 
 Opening the same file twice does nothing: it is already open.
 
@@ -188,7 +194,10 @@ bgzip). No index is needed: the file is read whole (up to 512 MB unpacked; a com
 annotation: LGV then says so and points to View → Ensembl genes, which are read by region and open
 at once. From your own large file keep only the lines you need (for example, the genes of a panel).
 
-They appear as bands under the gene track, in the order opened, fixed while the samples scroll.
+They appear as bands under the gene track, above the samples, in the order opened, and scroll
+with the samples. **Any track can be moved up or down**: drag an annotation track by its name line,
+a sample by its name label (not by × or the coverage / reads switches); a line shows where it will
+go, so an annotation can stand right under its sample.
 Each band starts with a thin line holding its file name, and × at the right closes it. Contig
 names match with or without `chr`.
 
@@ -424,7 +433,8 @@ Right click on the reads:
 
 ## 12. Several samples
 
-Every sample opened becomes a track under the same ruler, at the same position. Each has its own
+Every sample opened becomes a track under the same ruler, at the same position (drag its name label
+to move it among the other tracks, section 7a). Each has its own
 coverage, reads and scroll. When they do not fit, each keeps at least its minimum height
 (**View → Minimum sample height**, 240 px by default) and the whole stack scrolls under the fixed
 ruler and gene track:
@@ -537,7 +547,8 @@ copied as JSON, pasted from someone else and applied, or reset.
 - Bundled and published data stay current by themselves: once a month an automatic job looks for
   new MANE and GENCODE releases, rebuilds, checks (tests, an independent bigBed reader, control
   genes, counts) and publishes only what passed; every run is reported to the maintainer.
-- Only the display profile is saved in the browser. Tokens, links and folder access are never
-  saved.
+- Saved in the browser: the display profile; the last reference (a public genome, a link without a
+  key, or the name of a file); the places the file pickers open in (no access to the files). Tokens,
+  links to samples, signed links and access to files or folders are never saved.
 - Every file is treated as untrusted: damaged or hostile files end in a clear message, never in
   wrong data, a hang or a crash. Details are in [SECURITY.md](../SECURITY.md).

@@ -85,8 +85,10 @@ Security and privacy
   corrupted BAM, CRAM, BGZF, FASTA, TDF, bigWig, annotation files) must end with a clear message,
   never a hang or wrong data; an audit script checks the build (CSP, no network calls outside the
   user's links, no fixed web addresses except the public reference presets, escaped HTML).
-- Nothing is stored except the display profile (in the browser); tokens, links and folder access
-  are never stored. No telemetry.
+- Stored in the browser only: the display profile, the last reference (a public genome, a link
+  without a key, or a file name) and where the file pickers open (no access to files). Tokens,
+  sample links and file or folder access are never stored. No telemetry.
+- Tracks (samples and annotations) can be reordered by dragging.
 
 Availability
 - Online: https://avlavrov.github.io/LGV/ ; source: https://github.com/avlavrov/LGV (license:

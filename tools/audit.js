@@ -27,7 +27,9 @@ const PLACES = [
   [code => /(^|[^.\w$])fetch\s*\(/.test(code.replace(/\basync\s+fetch\s*\(/g, '')),
     (f, code) => (f === 'src/core.js' && /\bfetch\s*\(\s*this\.url/.test(code)) || (f === 'src/app.js' && /\bfetch\s*\(\s*(UPDATE_URL|SAVE_URL)\b/.test(code)),
     'network request outside UrlSource and the update check (only links the user gave are read)'],
-  [code => /localStorage/.test(code), (f, code) => (f === 'src/app.js' && /PROFILE_KEY/.test(code)) || (f === 'src/signalview.js' && /SIG_PREF_KEY/.test(code)), 'browser storage other than the display profile and the signal tracks\' drawing choices'],
+  [code => /localStorage/.test(code), (f, code) => (f === 'src/app.js' && /PROFILE_KEY|LASTREF_KEY/.test(code)) || (f === 'src/signalview.js' && /SIG_PREF_KEY/.test(code)), 'browser storage other than the display profile, the last reference and the signal tracks\' drawing choices'],
+  // IndexedDB keeps only the places (folders) the pickers open in
+  [code => /indexedDB/.test(code), (f, code) => f === 'src/app.js' && /PLACE_DB/.test(code), 'IndexedDB other than the pickers\' places'],
   [code => /https?:\/\/[^\s'"`)…]/.test(code),
     (f, code, line) => (f === 'src/app.js' && /^\s*(hg38|hg19|chm13):/.test(line)) || (f === 'src/app.js' && /^const (GENE_SITE|LGV_SITE) = 'https:\/\/avlavrov\.github\.io\/LGV\/(genes\/)?';$/.test(line)) || (f === 'src/app.js' && line === "const LGV_SRC = 'https://github.com/avlavrov/LGV';") || (f === 'src/i18n.js') || (f === 'src/index.html' && /placeholder=/.test(line)),
     'a fixed web address (allowed: the public reference presets and LGV\'s own gene files only)'],
