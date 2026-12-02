@@ -156,6 +156,9 @@ textarea { width: 100%; min-height: 140px; border: 1px solid var(--line); border
 .keys dt { font-family: var(--mono); color: var(--muted); }
 .keys dd { margin: 0; }
 
+/* a button inside a message: in the message's colors (it is dark in both themes) */
+#toast .btn { height: 24px; margin-left: 6px; background: transparent; color: inherit; border-color: currentColor; font: inherit; }
+#toast .btn:hover { background: rgba(255,255,255,.12); }
 .toast-x { margin-left: 10px; border: 0; background: none; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; opacity: .75; padding: 0 2px; }
 .toast-x:hover { opacity: 1; }
 .toast { position: fixed; z-index: 20; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 12.5px; max-width: min(720px, calc(100% - 32px)); cursor: text; overflow-wrap: anywhere; }
@@ -2120,8 +2123,9 @@ class CovSummary {
   }
   maxIn(a, b, six) { const [i0, i1] = this.range(a, b), m = six ? this.max6 : this.max5; let x = 0; for (let i = i0; i < i1; i++) if (m[i] > x) x = m[i]; return x; }
 }
-// Bin size for a depth summary of a window: at most ~1M bins, at least 16 bp.
-function covBinFor(span) { let bin = 16; while (bin < COV_BLOCK && span / bin > 1048576) bin *= 2; return bin; }
+// Bin size for a depth summary of a window: at most ~1M bins, at least 16 bp; a narrow window (depth
+// only because the reads are switched off or past the read window) is counted base by base.
+function covBinFor(span) { if (span <= 262144) return 1; let bin = 16; while (bin < COV_BLOCK && span / bin > 1048576) bin *= 2; return bin; }
 
 // Depth of wide windows (depth-only coverage) from CIGAR ranges: +1 where an aligned stretch starts,
 // −1 where it ends, summed along the window. Reads arrive sorted by start, so once a read starts in a
@@ -5885,43 +5889,72 @@ function groupGap() { return P.groupBy === 'none' ? 0 : 20; }
 // track goes above the first sample, a new sample to the end. Annotation tracks keep their own height;
 // the samples share the rest of the view equally, but not below their minimum height: then the stack
 // is taller than the view and scrolls under the fixed ruler (S.vscroll, shared by all panels).
+// A sample is two items of the stack, its coverage (T._cov) and its reads (T itself), placed next to
+// each other when opened and moved apart if the user wants. The BAM switch in the top bar hides the
+// reads of all samples and keeps their coverage.
+const LABEL_H = 15; // a sample's name label at the top of its reads
+const covItem = T => T._cov || (T._cov = { covOf: T });
 function stackItems() {
-  const ord = S.order || (S.order = []), hid = S.hiddenTracks || [];
-  for (let k = ord.length - 1; k >= 0; k--) { const o = ord[k]; if (!S.tracks.includes(o) && !hid.includes(o) && !ANN.tracks.includes(o)) ord.splice(k, 1); }
-  for (const a of ANN.tracks) if (!ord.includes(a)) { const k = ord.findIndex(o => !!o.bam); if (k < 0) ord.push(a); else ord.splice(k, 0, a); }
-  for (const T of S.tracks) if (!ord.includes(T)) ord.push(T);
+  const ord = S.order || (S.order = []);
+  const live = o => o.covOf ? S.tracks.includes(o.covOf) : o.bam ? S.tracks.includes(o) : ANN.tracks.includes(o);
+  for (let k = ord.length - 1; k >= 0; k--) if (!live(ord[k])) ord.splice(k, 1);
+  for (const a of ANN.tracks) if (!ord.includes(a)) { const k = ord.findIndex(o => o.bam || o.covOf); if (k < 0) ord.push(a); else ord.splice(k, 0, a); }
+  for (const T of S.tracks) {
+    if (!ord.includes(T)) ord.push(T);
+    const c = covItem(T); if (!ord.includes(c)) ord.splice(ord.indexOf(T), 0, c); // right above its reads
+  }
   const vis = annVis();
-  return ord.filter(o => o.bam ? S.tracks.includes(o) : vis.includes(o));
+  return ord.filter(o => o.covOf ? !o.covOf.hideCov : o.bam ? SHOW.bam : vis.includes(o));
 }
+// Heights: annotation tracks their own; a coverage its fixed height; the reads of the samples share the
+// rest of the view equally (not below their minimum height: then the stack scrolls). A sample whose
+// reads are not shown gives that share to its coverage (up to 400 px); hidden reads keep a strip with
+// the sample's label (its switches and ×).
 function stackLayout() {
-  const items = stackItems(), avail = H - covTop(), y = new Map();
-  let ann = 0, n = 0; for (const o of items) if (o.bam) n++; else ann += annHeight(o) + 2;
-  // one sample alone takes the whole rest of the view (as before there were several)
-  const slot = n > 1 ? Math.max((avail - ann) / n, P.trackMinHeight) : ann ? Math.max(avail - ann, P.trackMinHeight) : avail;
-  let at = 0; for (const o of items) { y.set(o, at); at += o.bam ? slot : annHeight(o) + 2; }
-  return { items, y, slot, total: Math.max(at, n ? 0 : avail), first: items[0], last: items[items.length - 1] };
+  const items = stackItems(), avail = H - covTop(), y = new Map(), h = new Map(), n = S.tracks.length;
+  const covBase = n > 1 ? Math.max(14, Math.min(P.coverage.height, Math.round(avail / n * 0.3))) : P.coverage.height;
+  const readsShown = T => SHOW.bam && !T.hideReads;
+  let fixed = 0, flex = 0;
+  for (const o of items) {
+    if (o.covOf) { if (readsShown(o.covOf)) fixed += covBase + 6; else flex++; }
+    else if (o.bam) { if (o.hideReads) fixed += LABEL_H + 4; else flex++; }
+    else fixed += annHeight(o) + 2;
+  }
+  const minH = Math.max(40, P.trackMinHeight - covBase - 6);
+  const slot = flex ? Math.max((avail - fixed) / flex, minH) : 0;
+  let at = 0;
+  for (const o of items) {
+    const hh = o.covOf ? (readsShown(o.covOf) ? covBase + 6 : Math.min(400, Math.max(covBase + 6, slot))) : o.bam ? (o.hideReads ? LABEL_H + 4 : slot) : annHeight(o) + 2;
+    y.set(o, at); h.set(o, hh); at += hh;
+  }
+  return { items, y, h, slot, covBase, total: Math.max(at, n ? 0 : avail), first: items[0], last: items[items.length - 1] };
 }
 function trackSlot() { return stackLayout().slot; }
 function tracksHeight() { return stackLayout().total; }
 function clampVScroll() { S.vscroll = Math.max(0, Math.min(tracksHeight() - (H - covTop()), S.vscroll || 0)); }
 function vscrollBy(d) { const v = S.vscroll || 0; S.vscroll = v + d; clampVScroll(); if (S.vscroll !== v) draw(); return S.vscroll - v; }
+// The geometry of sample i: its coverage [covTop, covTop + covH) and its reads [readsTop, bottom);
+// y0 / end span both. A part not shown has no room (covH 0; noReads with no label when the BAM switch
+// is off). covAlone: the coverage is not right above its reads, so it names its sample.
 function trackGeom(i) {
-  const L = stackLayout(), T = S.tracks[i], top = covTop(), slot = L.slot;
-  const y0 = top + (L.y.has(T) ? L.y.get(T) : L.total) - (S.vscroll || 0);
+  const L = stackLayout(), T = S.tracks[i], top = covTop() - (S.vscroll || 0), c = T && T._cov, NO = -1e6;
+  const hasC = !!c && L.y.has(c), hasR = !!T && L.y.has(T);
+  const k = L.items.indexOf(T), afterOwnCov = k > 0 && L.items[k - 1] === c;
+  let cT = NO, covH = 0, readsTop = NO, bottom = NO;
+  if (hasC) { const y = top + L.y.get(c), gap = L.first !== c ? 3 : 0; cT = y + gap; covH = L.h.get(c) - 6 - gap; }
+  if (hasR) {
+    const y = top + L.y.get(T); readsTop = y + (afterOwnCov || L.first === T ? 0 : 3);
+    bottom = T.hideReads ? readsTop + LABEL_H : Math.max(readsTop, y + L.h.get(T) - (L.last !== T ? 4 : 0));
+  }
+  const tops = [hasC && cT, hasR && readsTop].filter(v => v !== false), ends = [hasC && cT + covH + 6, hasR && bottom].filter(v => v !== false);
+  const y0 = tops.length ? Math.min(...tops) : top + L.total, end = ends.length ? Math.max(...ends) : y0;
   // every sample, also a single one, is named in a small label at the top of its reads (it may cover
-  // a row or two), with × on the right; there is no separate header row
-  const lbl = S.tracks.length > 0, top0 = y0 + (L.first !== T ? 3 : 0);
-  const end = y0 + slot - (L.last !== T ? 4 : 0);
-  // a sample can hide its coverage or its reads (the toggles in its label): hidden coverage takes no
-  // room; with the reads hidden the coverage fills the slot and the label stays under it
-  const noCov = !!(T && T.hideCov), noReads = !!(T && T.hideReads);
-  let covH = noCov ? 0 : S.tracks.length > 1 ? Math.max(14, Math.min(P.coverage.height, Math.round(slot * 0.3))) : P.coverage.height;
-  const ct = top0;
-  if (noReads && !noCov) covH = Math.max(covH, Math.min(400, end - ct - LABEL_H - 8));
-  const rt = noCov ? ct : ct + covH + 6;
-  return { y0, lbl, covTop: ct, covH, readsTop: rt, bottom: noReads ? rt + LABEL_H : Math.max(rt, end), end: y0 + slot, noReads };
+  // a row or two), with its switches and × on the right; there is no separate header row
+  return { y0, end, lbl: hasR, covTop: cT, covH, readsTop, bottom, noReads: !hasR || !!T.hideReads, covAlone: hasC && (!hasR || T.hideReads || L.items[L.items.indexOf(c) + 1] !== T), sepCov: hasC && L.first !== c, sepReads: hasR && !afterOwnCov && L.first !== T };
 }
-function trackAtY(y) { for (let i = 0; i < S.tracks.length; i++) { const g = trackGeom(i); if (y >= g.y0 && y < g.end) return i; } return -1; }
+const inCovY = (g, y) => g.covH > 0 && y >= g.covTop && y < g.covTop + g.covH + 4;
+const inReadsY = (g, y) => g.lbl && y >= g.readsTop && y < g.bottom;
+function trackAtY(y) { for (let i = 0; i < S.tracks.length; i++) { const g = trackGeom(i); if (inCovY(g, y) || inReadsY(g, y)) return i; } return -1; }
 
 // ======================= Colors (from CSS tokens) =======================
 let COL = {};
@@ -6533,7 +6566,7 @@ async function ensureData() {
   const span0 = ve - vs;
   // a window loaded with depth-only coverage is loaded again in detail when zoomed in below COV_DETAIL_BP
   // reads are loaded up to the read window (View), wider only when asked for this contig (up to 1.5x)
-  const readsWanted = sp => sp <= P.readWindowKb * 1000 || S.forceReads || (S.readsOk && S.readsOk.refId === S.view.refId && sp <= S.readsOk.span * 1.5);
+  const readsWanted = sp => SHOW.bam && sp <= P.readWindowKb * 1000 || SHOW.bam && S.forceReads || (S.readsOk && S.readsOk.refId === S.view.refId && sp <= S.readsOk.span * 1.5);
   const needReads = span0 <= COV_DETAIL_BP && readsWanted(span0);
   if (d && d.refId === S.view.refId && vs >= d.start && ve <= d.end && !(d.depthOnly && needReads) && !(d.estimate && !S.loading && span0 <= DEPTH_EXACT_BP)) return;
   const span = span0, margin = Math.round(Math.min(span, 20000) / 2);
@@ -6632,7 +6665,7 @@ async function ensureData() {
     }
     if (!depthOnly) for (const { T, res } of results) if (res && T.map[refId] >= 0) calibrateIdx(T, T.map[refId], res.cov, ls, le);
     S.stats.loadMs = performance.now() - t0;
-    if (noReads && results.some(r => r.res && r.res.total)) {
+    if (noReads && SHOW.bam && results.some(r => r.res && r.res.total)) {
       // the offer, with the expected time when every file has been timed, else the data size
       const bytes = windowBytes(tracks, refId, ls, le), ms = LOAD_RATE * bytes, size = fmtBytes(bytes);
       // reads that would be kept: all of them, or at most the downsampling cap per window
@@ -6764,7 +6797,7 @@ function renderPanel(pn, tp) {
     gl.enable(gl.SCISSOR_TEST);
     const clipTop = covTop();
     S.tracks.forEach((T, i) => {
-      if (!T.shown || !T.n || T.hideReads) return;
+      if (!T.shown || !T.n || T.hideReads || !SHOW.bam) return;
       const g = trackGeom(i), y0 = Math.max(g.readsTop, clipTop), y1 = Math.min(g.bottom, H);
       if (y1 <= y0) return; // scrolled out of sight
       gl.scissor(vx, Math.max(0, Math.floor((H - y1) * DPR)), vw, Math.max(0, Math.floor((y1 - y0) * DPR)));
@@ -6933,7 +6966,9 @@ function drawCoverage(T, g) {
     }
   }
   ctx.fillStyle = COL.css.muted; ctx.font = '10.5px ' + MONO; ctx.textAlign = 'left';
-  ctx.fillText(cov.estimate === 'relative' ? t('cov.relative') : (cov.estimate ? '≈ ' : '') + '0–' + fmtInt(Math.round(maxD)) + '×', 6, top + 10);
+  const sc = cov.estimate === 'relative' ? t('cov.relative') : (cov.estimate ? '≈ ' : '') + '0–' + fmtInt(Math.round(maxD)) + '×';
+  ctx.fillText(g.covAlone ? T.name + '  ' + sc : sc, 6, top + 10);
+  T._covLblW = 6 + ctx.measureText(g.covAlone ? T.name + '  ' + sc : sc).width + 6; // the handle that moves the coverage
   ctx.strokeStyle = COL.css.line; ctx.beginPath(); ctx.moveTo(0, base + 3.5); ctx.lineTo(W, base + 3.5); ctx.stroke();
   // the position the coverage card is about
   if (cardState && cardState.cov && cardState.T === T && cardState.pn === CUR) {
@@ -6944,11 +6979,12 @@ function drawCoverage(T, g) {
 }
 
 // Track header (every sample): file name, samples, close button; a line above it.
-const LABEL_H = 15;
 function drawTrackHeader(T, i, g) {
-  if (!g.lbl) return;
   ctx.save();
-  if (i > 0) { ctx.strokeStyle = COL.css.fg; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Math.round(g.y0) + 0.5); ctx.lineTo(W, Math.round(g.y0) + 0.5); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (!g.lbl) { if (g.sepCov) { ctx.strokeStyle = COL.css.fg; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(0, Math.round(g.covTop - 3) + 0.5); ctx.lineTo(W, Math.round(g.covTop - 3) + 0.5); ctx.stroke(); } ctx.restore(); return; }
+  const sep = y => { ctx.strokeStyle = COL.css.fg; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); ctx.stroke(); ctx.globalAlpha = 1; };
+  if (g.sepCov) sep(g.covTop - 3);
+  if (g.sepReads) sep(g.readsTop - 3);
   ctx.beginPath(); ctx.rect(0, g.readsTop, W, g.bottom - g.readsTop); ctx.clip();
   ctx.font = '600 10.5px ' + SANS; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const y = g.readsTop + LABEL_H / 2, last = CUR === S.panels[S.panels.length - 1];
@@ -7250,12 +7286,13 @@ function moveHandle(L) {
   if (a) return a.lbl && !(lastPn && L.x > W - 24) ? a : null;
   const ti = trackAtY(L.y); if (ti < 0) return null;
   const g = trackGeom(ti), T = S.tracks[ti];
+  if (inCovY(g, L.y)) return L.y < g.covTop + 14 && L.x < (T._covLblW || 60) ? covItem(T) : null; // the coverage, by its label
   if (!g.lbl || L.y < g.readsTop || L.y >= g.readsTop + LABEL_H || L.x > (T._lblW || 0)) return null;
   return T;
 }
 function dropIndex(y) {
   const L = stackLayout(), top = covTop() - (S.vscroll || 0); let k = 0;
-  for (const o of L.items) { const y0 = top + L.y.get(o), h = o.bam ? L.slot : annHeight(o) + 2; if (y > y0 + h / 2) k++; }
+  for (const o of L.items) { const y0 = top + L.y.get(o), h = L.h.get(o); if (y > y0 + h / 2) k++; }
   return k;
 }
 function moveTrack(item, k) {
@@ -7268,7 +7305,8 @@ function moveTrack(item, k) {
 function drawMoveMark() {
   const m = S.moving; if (!m || !m.on) return;
   const L = stackLayout(), top = covTop() - (S.vscroll || 0), k = dropIndex(m.y);
-  const y0 = top + L.y.get(m.item), h = m.item.bam ? L.slot : annHeight(m.item) + 2;
+  if (!L.y.has(m.item)) return;
+  const y0 = top + L.y.get(m.item), h = L.h.get(m.item);
   ctx.save(); ctx.fillStyle = COL.css.accent; ctx.globalAlpha = 0.08; ctx.fillRect(0, y0, W, h); ctx.globalAlpha = 1;
   const y = k < L.items.length ? top + L.y.get(L.items[k]) : top + L.total;
   ctx.fillRect(0, Math.max(covTop(), Math.min(H - 3, y - 1.5)), W, 3); ctx.restore();
@@ -7281,7 +7319,7 @@ function zoneOf(L) {
   { const a = annAt(L.y); if (a) return a.lbl && L.x > W - 24 && CUR === S.panels[S.panels.length - 1] ? 'tip.closeTrack' : a.kind === 'signal' ? 'tip.signal' : 'tip.ann'; }
   const ti = trackAtY(L.y); if (ti < 0) return '';
   const g = trackGeom(ti);
-  if (L.y >= g.covTop && L.y < g.covTop + g.covH + 4) { const sh = S.tracks[ti].shown; return sh && sh.cov.estimate ? 'tip.covEst' : 'tip.cov'; }
+  if (inCovY(g, L.y)) { const sh = S.tracks[ti].shown; return sh && sh.cov.estimate ? 'tip.covEst' : 'tip.cov'; }
   if (g.lbl && L.y >= g.readsTop && L.y < g.readsTop + LABEL_H && CUR === S.panels[S.panels.length - 1]) {
     if (L.x > W - 24) return 'tip.closeSample';
     const b = S.tracks[ti] && S.tracks[ti]._tog && S.tracks[ti]._tog.find(b => L.x >= b.x0 && L.x < b.x1);
@@ -7302,7 +7340,7 @@ stage.addEventListener('pointerdown', e => {
   if (inRuler(L.y)) { S.rubber = { x0: clampX(L.x), x1: clampX(L.x), moved: false }; draw(); return; }
   { const item = moveHandle(L); if (item) { drag = { pn, x: e.clientX, y: e.clientY, move: item, moved: false }; return; } }
   const ti = trackAtY(L.y), T = S.tracks[ti];
-  drag = { pn, x: e.clientX, y: e.clientY, sx: S.view.start, T, ti, sc: T ? T.scroll : 0, vs: S.vscroll || 0, moved: false, inReads: !!T && L.y > trackGeom(ti).readsTop };
+  drag = { pn, x: e.clientX, y: e.clientY, sx: S.view.start, T, ti, sc: T ? T.scroll : 0, vs: S.vscroll || 0, moved: false, inReads: !!T && inReadsY(trackGeom(ti), L.y) };
 });
 stage.addEventListener('pointermove', e => {
   if (ideoDrag) { ideoGo(e.offsetX); return; }
@@ -7361,7 +7399,7 @@ stage.addEventListener('wheel', e => {
   // over the reads: the sample's own rows, and once they reach their end, the whole stack of samples;
   // over coverage or a header: the stack
   const ti = trackAtY(L.y), T = S.tracks[ti];
-  if (!T || L.y < trackGeom(ti).readsTop) { vscrollBy(dy); return; }
+  if (!T || !inReadsY(trackGeom(ti), L.y)) { vscrollBy(dy); return; }
   const before = T.scroll; T.scroll += dy; clampTrackScroll(T, ti);
   const rest = dy - (T.scroll - before);
   if (Math.abs(rest) >= 1) vscrollBy(rest);
@@ -7410,7 +7448,7 @@ function onClick(x, y, gx) {
     const b = T._tog && T._tog.find(b => x >= b.x0 && x < b.x1);
     if (b) { toggleSamplePart(T, b.k); return; }
   } }
-  if (ti >= 0) { const g = trackGeom(ti); if (y >= g.covTop && y < g.covTop + g.covH + 4) { S.selected = null; S.hl = null; showCoverageCard(S.tracks[ti], Math.floor(S.view.start + x * S.view.bpPerPx), gx, y); draw(); return; } }
+  if (ti >= 0) { const g = trackGeom(ti); if (inCovY(g, y)) { S.selected = null; S.hl = null; showCoverageCard(S.tracks[ti], Math.floor(S.view.start + x * S.view.bpPerPx), gx, y); draw(); return; } }
   const h = hitTest(x, y);
   if (!h) { S.selected = null; S.hl = null; hideCard(); draw(); return; }
   S.selected = Object.assign(h, { pn: CUR }); S.hl = { name: h.rec.name, id: h.T.id };
@@ -7773,7 +7811,7 @@ async function openBam(bamSrc, baiSrc, opts) {
     if (bam.isCram) bam.refProvider = async (id, a, b) => { const v = T.back[id]; return v >= 0 && S.fasta ? S.fasta.fetch(S.contigs[v].name, a, b) : null; };
     await attachWorker(T);
     usePanel(S.active);
-    if (S.hiddenTracks) toggleType('bam'); // samples were switched off: a new one switches them back on
+    if (!SHOW.bam) toggleType('bam'); // reads were switched off: a new sample switches them back on
     S.tracks.push(T); renderTypeChips();
     S.sortPos = S.tracks.length > 1 ? S.sortPos : null; S.selected = null; hideCard();
     updateFileLabel();
@@ -7806,7 +7844,7 @@ function closeTrack(T) {
   $('examples').hidden = !S.tracks.some(x => x.demo);
   updateFileLabel(); clampScroll(); rebuild(); draw();
 }
-function closeAllTracks() { if (S.hiddenTracks) { S.tracks = S.hiddenTracks; S.hiddenTracks = null; SHOW.bam = true; } setTimeout(renderTypeChips); for (const T of S.tracks) { forEachPanel(pn => { freeVao(T); pn.ts.delete(T.id); }); if (T.worker) T.worker.postMessage({ op: 'close', key: T.id }); if (T.helpers) for (const w of T.helpers.keys()) w.postMessage({ op: 'close', key: T.id }); } S.tracks = []; S.selected = null; S.hl = null; hideCard(); }
+function closeAllTracks() { SHOW.bam = true; setTimeout(renderTypeChips); for (const T of S.tracks) { forEachPanel(pn => { freeVao(T); pn.ts.delete(T.id); }); if (T.worker) T.worker.postMessage({ op: 'close', key: T.id }); if (T.helpers) for (const w of T.helpers.keys()) w.postMessage({ op: 'close', key: T.id }); } S.tracks = []; S.selected = null; S.hl = null; hideCard(); }
 function updateFileLabel() {
   const parts = [];
   if (S.fasta) parts.push(S.fasta.name);
@@ -8464,14 +8502,15 @@ function annVis() { return ANN.tracks.filter(a => SHOW[typeOf(a)] !== false); }
 function toggleType(k) {
   SHOW[k] = !SHOW[k];
   if (k === 'bam') {
-    if (!SHOW.bam) { S.hiddenTracks = S.tracks; S.tracks = []; S.selected = null; S.hl = null; hideCard(); forEachPanel(() => { S.loadToken++; S.data = null; S.loading = false; S.msg = null; }); requestLoad(); }
-    else if (S.hiddenTracks) { S.tracks = S.hiddenTracks; S.hiddenTracks = null; reloadData(); }
+    // off: the reads of all samples are hidden and not read (coverage only, as for a wide window); on:
+    // they are read again
+    S.selected = null; S.hl = null; hideCard(); clampVScroll(); reloadData();
   } else if (cardState && cardState.ann && typeOf(cardState.ann) === k) hideCard();
   renderTypeChips(); clampScroll(); draw();
 }
 function renderTypeChips() {
   const box = $('typeChips'); if (!box) return;
-  const n = { bam: (S.hiddenTracks || S.tracks).length };
+  const n = { bam: S.tracks.length };
   for (const a of ANN.tracks) n[typeOf(a)] = (n[typeOf(a)] || 0) + 1;
   const kinds = Object.keys(TYPE_LABEL).filter(k => n[k]);
   box.replaceChildren(...(ANN.tracks.length ? kinds : []).map(k => {
@@ -8846,7 +8885,7 @@ function saveSnapshot() {
 $('snapBtn').onclick = saveSnapshot;
 
 // ======================= About =======================
-const LGV_INFO = { version: '0.9.0', build: '2026-11-30', buildId: '2026-11-30T08:49:44.949Z', hash: 'd6862cfd14f5', mane: 'v1.5' };
+const LGV_INFO = { version: '0.9.0', build: '2026-12-02', buildId: '2026-12-02T12:09:40.304Z', hash: 'e3396cba3a3d', mane: 'v1.5' };
 // ---- Update check: a copy of LGV.html opened from disk (or anywhere but LGV's site) asks LGV's site
 // once for its version.json (the build time only; nothing about the user or the data is sent). When
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.

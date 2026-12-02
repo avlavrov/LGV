@@ -64,7 +64,8 @@ Features
 - Annotation tracks: BED (3–12 columns, narrowPeak/broadPeak), bedGraph, VCF (genotype rows),
   GTF, GFF3 (plain, gzip, bgzip); TDF and bigWig signal tracks read by region, drawn by the UCSC
   track-line rules (graphType, windowingFunction, viewLimits, autoScale, transformFunc, etc.).
-  Track-type switches hide all tracks of a kind (BAM off: no reads are read).
+  Track-type switches hide all tracks of a kind (BAM off: reads hidden and not read, coverage kept as
+  depth only).
 - PNG snapshot of the view; a link that reopens the view; URL parameters
   (LGV.html#ref=hg38&file=…&locus=CFTR) to open LGV from a LIMS or report.
 - Diagnostic log (file names, loci and timings only; kept in the page).
@@ -88,7 +89,7 @@ Security and privacy
 - Stored in the browser only: the display profile, the last reference (a public genome, a link
   without a key, or a file name) and where the file pickers open (no access to files). Tokens,
   sample links and file or folder access are never stored. No telemetry.
-- Tracks (samples and annotations) can be reordered by dragging.
+- Tracks (annotations, and each sample's coverage and reads separately) can be reordered by dragging.
 
 Availability
 - Online: https://avlavrov.github.io/LGV/ ; source: https://github.com/avlavrov/LGV (license:

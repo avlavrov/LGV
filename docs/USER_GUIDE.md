@@ -196,8 +196,10 @@ at once. From your own large file keep only the lines you need (for example, the
 
 They appear as bands under the gene track, above the samples, in the order opened, and scroll
 with the samples. **Any track can be moved up or down**: drag an annotation track by its name line,
-a sample by its name label (not by × or the coverage / reads switches); a line shows where it will
-go, so an annotation can stand right under its sample.
+a sample's reads by their name label (not by × or the coverage / reads switches), a sample's coverage
+by its scale label at the top left; a line shows where it will go. So an annotation can stand right
+under its sample, or all coverages together above all reads. A coverage that is not right above its
+reads names its sample in that label.
 Each band starts with a thin line holding its file name, and × at the right closes it. Contig
 names match with or without `chr`.
 
@@ -223,9 +225,10 @@ names match with or without `chr`.
 **Track type switches.** When an annotation track is open, the top bar holds a switch per open
 kind — `✓ BAM 3`, `✓ VCF`, `✓ BED`, `✓ GFF`, `✓ bedGraph`, `✓ TDF`, `✓ bigWig` (BAM covers CRAM;
 the number is how many). A click hides every track of that kind, in all panels, and a second click
-brings them back as they were. With BAM off no reads or coverage are read at all, so a whole
-chromosome opens at once and the other tracks — a BED of regions with loss of heterozygosity, say —
-can be looked at on that scale. Opening a new sample turns BAM back on. The switches last until the
+brings them back as they were. **BAM** hides the reads of all samples and keeps their coverage: the
+reads are not read at all, only the depth (base by base in narrow windows, without allele colors;
+from the index in very wide ones), so a whole chromosome opens at once and the other tracks — a BED
+of regions with loss of heterozygosity, say — can be looked at next to the depth. Opening a new sample turns BAM back on. The switches last until the
 page is closed.
 
 **bigBed** (`.bb`, `.bigBed`): features read by region, so a file of any size opens at once (by link

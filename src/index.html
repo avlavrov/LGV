@@ -147,6 +147,9 @@ textarea { width: 100%; min-height: 140px; border: 1px solid var(--line); border
 .keys dt { font-family: var(--mono); color: var(--muted); }
 .keys dd { margin: 0; }
 
+/* a button inside a message: in the message's colors (it is dark in both themes) */
+#toast .btn { height: 24px; margin-left: 6px; background: transparent; color: inherit; border-color: currentColor; font: inherit; }
+#toast .btn:hover { background: rgba(255,255,255,.12); }
 .toast-x { margin-left: 10px; border: 0; background: none; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; opacity: .75; padding: 0 2px; }
 .toast-x:hover { opacity: 1; }
 .toast { position: fixed; z-index: 20; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 12.5px; max-width: min(720px, calc(100% - 32px)); cursor: text; overflow-wrap: anywhere; }

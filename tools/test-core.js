@@ -140,11 +140,14 @@ const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
       ok(again.reads.map(r => r.name + r.pos).join() === wide.reads.map(r => r.name + r.pos).join(), 'the same reads are kept on every load');
     }
     {
-      const fullC = await bam.fetch(0, 5000, 30000, { filters: flt }), dep = await bam.fetch(0, 5000, 30000, { filters: flt, depthOnly: true });
+      const fullC = await bam.fetch(0, 5000, 30000, { filters: flt }), dep = await bam.fetch(0, 5000, 30000, { filters: flt, depthOnly: true, covBin: 16 }), dep1 = await bam.fetch(0, 5000, 30000, { filters: flt, depthOnly: true });
       const A = new Uint32Array(6), sm = dep.cov.summary(), want = new Uint32Array(sm.max5.length);
       for (let pos = 5000; pos < 30000; pos++) { const a = fullC.cov.counts(pos, A), t = a[0] + a[1] + a[2] + a[3] + a[4], k = Math.floor(pos / sm.bin) - sm.b0; if (t > want[k]) want[k] = t; }
       let bad = 0; for (let k = 0; k < want.length; k++) if (want[k] !== sm.max5[k]) bad++;
       ok(bad === 0 && sm.bin === 16 && dep.cov.depthOnly && dep.total === fullC.total, 'depth-only coverage: highest depth per 16 bp equals the sum of base counts (' + bad + ' bins differ)');
+      // a narrow depth-only window (reads switched off) is counted base by base
+      { const s1 = dep1.cov.summary(); let b1 = 0; for (let pos = 5000; pos < 30000; pos++) { const a = fullC.cov.counts(pos, A); if (a[0] + a[1] + a[2] + a[3] + a[4] !== s1.max5[pos - s1.b0]) b1++; }
+        ok(s1.bin === 1 && b1 === 0, 'a narrow depth-only window: depth per base equals the base counts (' + b1 + ' differ)'); }
       const full64 = fullC.cov.summary(); let bad64 = 0;
       for (let k = 0; k < full64.max5.length; k++) { const p0 = (full64.b0 + k) * 64; let x = 0; for (let p = Math.max(p0, 5000); p < Math.min(p0 + 64, 30000); p++) { const a = fullC.cov.counts(p, A); x = Math.max(x, a[0] + a[1] + a[2] + a[3] + a[4]); } if (x !== full64.max5[k]) bad64++; }
       ok(bad64 === 0, 'the 64 bp summary of detailed coverage matches the base counts');

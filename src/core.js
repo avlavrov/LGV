@@ -635,8 +635,9 @@ class CovSummary {
   }
   maxIn(a, b, six) { const [i0, i1] = this.range(a, b), m = six ? this.max6 : this.max5; let x = 0; for (let i = i0; i < i1; i++) if (m[i] > x) x = m[i]; return x; }
 }
-// Bin size for a depth summary of a window: at most ~1M bins, at least 16 bp.
-function covBinFor(span) { let bin = 16; while (bin < COV_BLOCK && span / bin > 1048576) bin *= 2; return bin; }
+// Bin size for a depth summary of a window: at most ~1M bins, at least 16 bp; a narrow window (depth
+// only because the reads are switched off or past the read window) is counted base by base.
+function covBinFor(span) { if (span <= 262144) return 1; let bin = 16; while (bin < COV_BLOCK && span / bin > 1048576) bin *= 2; return bin; }
 
 // Depth of wide windows (depth-only coverage) from CIGAR ranges: +1 where an aligned stretch starts,
 // −1 where it ends, summed along the window. Reads arrive sorted by start, so once a read starts in a
