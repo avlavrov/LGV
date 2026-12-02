@@ -3237,9 +3237,11 @@ const LGV_INFO = { version: '0.9.0', build: '__BUILD_DATE__', buildId: '__BUILD_
 const LGV_SITE = 'https://avlavrov.github.io/LGV/';
 const UPDATE_URL = LGV_SITE + 'version.json';
 const LGV_SRC = 'https://github.com/avlavrov/LGV';
+// which build this is: 'LGV' (main) or 'LGVt' (main + the transcriptome modules); set by tools/build.js
+const LGV_FLAVOR = '__FLAVOR__';
 async function checkUpdate() {
   if (typeof location !== 'undefined' && location.hostname === 'avlavrov.github.io') return; // the site itself is the latest
-  if ($('aboutBtn').textContent === 'LGVt') return; // a test build is not compared with the working version
+  if (LGV_FLAVOR !== 'LGV') return; // the transcriptome build (LGVt) is not compared with the main version
   try {
     const r = await fetch(UPDATE_URL, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) return;

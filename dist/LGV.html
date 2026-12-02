@@ -8885,16 +8885,18 @@ function saveSnapshot() {
 $('snapBtn').onclick = saveSnapshot;
 
 // ======================= About =======================
-const LGV_INFO = { version: '0.9.0', build: '2026-12-02', buildId: '2026-12-02T12:09:40.304Z', hash: 'e3396cba3a3d', mane: 'v1.5' };
+const LGV_INFO = { version: '0.9.0', build: '2026-12-02', buildId: '2026-12-02T14:33:26.919Z', hash: 'a8a900d4400d', mane: 'v1.5' };
 // ---- Update check: a copy of LGV.html opened from disk (or anywhere but LGV's site) asks LGV's site
 // once for its version.json (the build time only; nothing about the user or the data is sent). When
 // the site's build is newer, a message offers the new version: online, or LGV.html to save.
 const LGV_SITE = 'https://avlavrov.github.io/LGV/';
 const UPDATE_URL = LGV_SITE + 'version.json';
 const LGV_SRC = 'https://github.com/avlavrov/LGV';
+// which build this is: 'LGV' (main) or 'LGVt' (main + the transcriptome modules); set by tools/build.js
+const LGV_FLAVOR = "LGV";
 async function checkUpdate() {
   if (typeof location !== 'undefined' && location.hostname === 'avlavrov.github.io') return; // the site itself is the latest
-  if ($('aboutBtn').textContent === 'LGVt') return; // a test build is not compared with the working version
+  if (LGV_FLAVOR !== 'LGV') return; // the transcriptome build (LGVt) is not compared with the main version
   try {
     const r = await fetch(UPDATE_URL, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) return;

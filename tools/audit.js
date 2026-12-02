@@ -4,7 +4,9 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const R = p => path.join(__dirname, '..', p);
-const files = ['src/core.js', 'src/compress.js', 'src/htscodecs.js', 'src/cram.js', 'src/genes.js', 'src/tracks.js', 'src/signal.js', 'src/app.js', 'src/signalview.js', 'src/i18n.js', 'src/index.html'];
+const files = ['src/core.js', 'src/compress.js', 'src/htscodecs.js', 'src/cram.js', 'src/genes.js', 'src/tracks.js', 'src/signal.js', 'src/app.js', 'src/signalview.js', 'src/i18n.js', 'src/index.html',
+  // the transcriptome modules (LGVt build) are held to the same rules
+  ...(fs.existsSync(R('src/rna')) ? fs.readdirSync(R('src/rna')).filter(f => f.endsWith('.js')).sort().map(f => 'src/rna/' + f) : [])];
 let fails = 0;
 const fail = (f, n, line, why) => { fails++; console.log(`FAIL ${f}:${n}  ${why}\n       ${line.trim().slice(0, 150)}`); };
 
@@ -72,12 +74,13 @@ for (const f of ['src/core.js', 'src/compress.js', 'src/htscodecs.js', 'src/cram
   console.log('OK   top-level names checked across the page\'s scripts: ' + seen.size);
 }
 // the local build must carry the strict Content Security Policy
-const dist = R('dist/LGV.html');
-if (fs.existsSync(dist)) {
+for (const name of ['LGV.html', 'LGVt.html']) {
+  const dist = R('dist/' + name);
+  if (!fs.existsSync(dist)) continue;
   const h = fs.readFileSync(dist, 'utf8');
   const csp = (h.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
-  if (!/default-src 'none'/.test(csp) || /unsafe-eval/.test(csp) || !/script-src 'unsafe-inline'/.test(csp)) { fails++; console.log('FAIL dist/LGV.html: the Content Security Policy is missing or weakened: ' + csp); }
-  else console.log('OK   dist/LGV.html carries the strict Content Security Policy');
+  if (!/default-src 'none'/.test(csp) || /unsafe-eval/.test(csp) || !/script-src 'unsafe-inline'/.test(csp)) { fails++; console.log('FAIL dist/' + name + ': the Content Security Policy is missing or weakened: ' + csp); }
+  else console.log('OK   dist/' + name + ' carries the strict Content Security Policy');
 }
 // no third-party packages
 if (fs.existsSync(R('package.json'))) { const pj = JSON.parse(fs.readFileSync(R('package.json'))); if (Object.keys(pj.dependencies || {}).length) { fails++; console.log('FAIL package.json lists runtime dependencies'); } }

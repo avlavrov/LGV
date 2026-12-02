@@ -22,7 +22,8 @@ e-mails to the owner: updated (with the log), nothing new, or failed (left open,
 ## Online
 
 LGV is published at **https://avlavrov.github.io/LGV/** (GitHub Pages, `.github/workflows/pages.yml`):
-every push to `main` builds `dist/LGV.html` and serves it as the site's `index.html` (also as
+every push to `main` builds `dist/LGV.html` (and the transcriptome build `LGVt.html`, published next to
+it) and serves it as the site's `index.html` (also as
 `LGV.html`), with the user guide next to it. Nothing to download; data never go to GitHub — the
 page reads files from the user's computer or the links the user gives. The repository is public:
 LGV is one HTML file whose whole code is in the page anyway.
@@ -117,7 +118,7 @@ node tools/test-signal.js                   # TDF and bigWig on files from IGV, 
 python3 tools/make-signal-tests.py [big]    # synthetic TDF / bigWig test files (big: large ones for speed)
 node tools/gen-longreads.js DIR [n] [len]   # long-read test set (a plasmid, nanopore-like reads) for speed checks
 node tools/audit.js                         # security audit of our own code (see SECURITY.md)
-node tools/build.js                         # dist/LGV.html and dist/artifact.html
+node tools/build.js                         # dist/LGV.html, dist/LGVt.html (+ src/rna/), artifact copies
 CGV_L=1000000 node tools/gen-demo.js big    # 1 Mb at 30× for speed tests
 ```
 

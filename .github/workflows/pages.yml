@@ -39,6 +39,7 @@ jobs:
           mkdir -p site/docs
           cp dist/LGV.html site/index.html
           cp dist/LGV.html site/LGV.html
+          cp dist/LGVt.html site/LGVt.html
           cp docs/USER_GUIDE.md docs/USER_GUIDE.ru.md site/docs/
           cp dist/version.json site/version.json
           touch site/.nojekyll
