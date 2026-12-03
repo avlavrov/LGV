@@ -15,6 +15,13 @@ class FileSource {
   async readAll() { const b = new Uint8Array(await this.blob.arrayBuffer()); this.bytes += b.length; return b; }
 }
 
+// The page's own origin (pages served over http or https only). Requests to it may carry the page's
+// cookies: a server that serves LGV behind a sign-in keeps the session in a cookie. Every other address
+// is read without any (credentials 'omit'). A worker runs from a blob: URL, so the page tells it its
+// origin (message op 'origin'); a page opened from disk has none and sends cookies nowhere.
+let PAGE_ORIGIN = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.origin : '';
+function isPageOrigin(u) { if (!PAGE_ORIGIN) return false; try { return new URL(u).origin === PAGE_ORIGIN; } catch (e) { return false; } }
+
 class UrlSource {
   constructor(url, headers) {
     this.url = url; this.headers = headers || {}; this.bytes = 0;
@@ -24,9 +31,12 @@ class UrlSource {
     const h = Object.assign({}, this.headers);
     if (range) h.Range = range;
     let r;
-    try { r = await fetch(this.url, { headers: h, credentials: 'omit', mode: 'cors' }); }
+    // 'same-origin' sends cookies to this page's own server only (the browser enforces it as well)
+    const own = isPageOrigin(this.url);
+    try { r = await fetch(this.url, { headers: h, credentials: own ? 'same-origin' : 'omit', mode: 'cors' }); }
     catch (e) { throw new CgvError('network', { name: this.name }); }
-    if (r.status === 401 || r.status === 403) throw new CgvError('auth', { status: r.status, name: this.name });
+    // own: a 401 from the page's own server means its sign-in has ended (server mode says so)
+    if (r.status === 401 || r.status === 403) throw new CgvError('auth', { status: r.status, name: this.name, own });
     if (r.status === 404) throw new CgvError('notfound', { name: this.name });
     if (!r.ok) throw new CgvError('http', { status: r.status, name: this.name });
     return r;
@@ -1305,7 +1315,8 @@ function packRows(reads, padBp) { const g = new ReadLayout(null, padBp).update(r
 // ======================= Worker =======================
 // The same file runs in a Web Worker (started from this script's own text): samples are read and
 // inflated there, in parallel and off the page's thread, so the view stays responsive while loading.
-// Messages: { id, op: 'open', key, bam, bai, cram } and { id, op: 'fetch', key, args } → { id, ok, res | err }.
+// Messages: { id, op: 'open', key, bam, bai, cram } and { id, op: 'fetch', key, args } → { id, ok, res | err };
+// { op: 'origin', origin } (first, from the page) names the page's origin for UrlSource's cookie rule.
 // A CRAM in a worker asks the page for reference bases: { op: 'ref', key, rid, refId, a, b }, answered
 // by { op: 'refResult', rid, bases } — the page owns the reference and the contig matching.
 if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope) {
@@ -1314,6 +1325,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && s
   const src = d => d.url ? new UrlSource(d.url, d.headers) : new FileSource(d.blob, d.name);
   self.onmessage = async e => {
     const { id, op, key } = e.data;
+    if (op === 'origin') { if (!PAGE_ORIGIN && typeof e.data.origin === 'string' && /^https?:\/\/[^/?#\s]+$/.test(e.data.origin)) PAGE_ORIGIN = e.data.origin; return; }
     if (op === 'refResult') { const cb = refWait.get(e.data.rid); if (cb) { refWait.delete(e.data.rid); cb(e.data.bases); } return; }
     try {
       if (op === 'open') {
@@ -1335,4 +1347,4 @@ if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && s
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { nameHash, Downsampler, isBgzfHeader, BAM_LIMITS, bamRecordOk, addCoverage, CGV_ERR_EN, inflateRaw, inflateStream, inflateBgzf, parseBgzfBlocks, BGZF_CHECK, crc32, tryParseBamHeader, parseBamRecord, COV_BLOCK, COV_SUM_BIN, IDX_WIN, NIB_IDX, DepthDiff, CovSummary, covBinFor, passFlags, clipLens, hardClipLens, readExtent, cigarStrClips, pairUnits, pairable, cigarStrRefLen, SparseCoverage, SparseRef, mergeIntervals, queryAt, ReadLayout, readKey, rowsInUse, matchContigs, contigKeys, contigKey, FaiBuilder, indexFasta, FileSource, UrlSource, CgvError, BamFile, BaiIndex, IndexedFasta, readBgzf, recTags, fillRefFromMD, computeFeatures, computeCoverage, baseAtRefPos, cigarString, packRows, passFilters, pairOrientation, insertSizeBounds, reg2bins };
+if (typeof module !== 'undefined') module.exports = { nameHash, Downsampler, isBgzfHeader, BAM_LIMITS, bamRecordOk, addCoverage, CGV_ERR_EN, inflateRaw, inflateStream, inflateBgzf, parseBgzfBlocks, BGZF_CHECK, crc32, tryParseBamHeader, parseBamRecord, COV_BLOCK, COV_SUM_BIN, IDX_WIN, NIB_IDX, DepthDiff, CovSummary, covBinFor, passFlags, clipLens, hardClipLens, readExtent, cigarStrClips, pairUnits, pairable, cigarStrRefLen, SparseCoverage, SparseRef, mergeIntervals, queryAt, ReadLayout, readKey, rowsInUse, matchContigs, contigKeys, contigKey, FaiBuilder, indexFasta, FileSource, UrlSource, isPageOrigin, CgvError, BamFile, BaiIndex, IndexedFasta, readBgzf, recTags, fillRefFromMD, computeFeatures, computeCoverage, baseAtRefPos, cigarString, packRows, passFilters, pairOrientation, insertSizeBounds, reg2bins };
