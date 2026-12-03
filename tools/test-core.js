@@ -266,6 +266,21 @@ const ok = (cond, msg) => { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!
     let caught = 0; for (const cut of [10, 1000, packed.length >> 1]) { try { G.unpackGenes(new Uint8Array(zlib.inflateRawSync(packed)).subarray(0, cut)); } catch (e) { caught++; } }
     ok(caught === 3, 'a cut gene table is refused, not read wrong');
   }
+  // server mode (V1): UrlSource sends cookies ('same-origin') only to the page's own origin; every other
+  // address, and every page opened from disk, gets 'omit'. core.js is run as the page would run it.
+  {
+    const vm = require('vm'), code = fs.readFileSync(path.join(__dirname, '..', 'src', 'core.js'), 'utf8');
+    const run = async (loc, urls) => {
+      const seen = [], ctx = { URL, Response, location: loc, fetch: async (u, o) => { seen.push(o.credentials); return new Response(new Uint8Array(4), { status: 206 }); } };
+      vm.createContext(ctx); vm.runInContext(code + ';this.UrlSource = UrlSource;', ctx);
+      for (const u of urls) await new ctx.UrlSource(u).read(0, 4);
+      return seen.join(',');
+    };
+    const page = { protocol: 'https:', origin: 'https://lgv.lab.local' };
+    const a = await run(page, ['https://lgv.lab.local/d/t/S1/x.bam', 'https://lgv.lab.local:8443/x.bam', 'https://evil.com/x.bam', 'http://lgv.lab.local/x.bam', 'https://lgv.lab.local.evil.com/x.bam']);
+    const b = await run({ protocol: 'file:', origin: 'null' }, ['file:///x.bam', 'https://lgv.lab.local/x.bam']);
+    ok(a === 'same-origin,omit,omit,omit,omit' && b === 'omit,omit', `cookies only to the page's own origin: ${a}; page from disk: ${b}`);
+  }
   console.log(fails ? `\n${fails} FAILED` : '\nAll checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
