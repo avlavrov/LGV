@@ -29,6 +29,7 @@ This guide describes LGV as it is now and is updated with every change. Russian 
 15. [Messages and limits](#15-messages-and-limits)
 15a. [Pictures and links](#15a-pictures-and-links)
 16. [Privacy and security](#16-privacy-and-security)
+17. [Server mode](#17-server-mode)
 
 ## 1. Starting
 
@@ -105,7 +106,8 @@ Opening the same file twice does nothing: it is already open.
 Paste one or more HTTPS links to BAM or CRAM files, one per line. The index is looked for next to
 each file (`.bam.bai`, then `.bai`; `.cram.crai`, then `.crai`) unless you give it. The server must
 allow CORS and Range requests (the usual case for cloud buckets with signed links). An access token
-can be given for servers that need one; it is not saved.
+can be given for servers that need one; it is not saved. A path that starts with `/` (for example
+`/d/…/sample.bam`) is a file on the server that serves this page.
 
 ### 3.3 Reference
 
@@ -533,7 +535,8 @@ copied as JSON, pasted from someone else and applied, or reset.
   - `index` — the BAM / CRAM index links in the same order, when they are not next to the files;
   - `locus` — loci or genes; several separated by spaces (`%20` or `+`) open side by side.
 
-  Only `https` links are read (and `http` on this computer). Parameters after `#` stay in the
+  Only `https` links are read (and `http` on this computer), and paths starting with `/` on the
+  server that serves the page (`file=/d/…/sample.bam`). Parameters after `#` stay in the
   browser and are not sent to the server that hosts `LGV.html`, so they are the better choice for
   patient data.
 
@@ -555,3 +558,28 @@ copied as JSON, pasted from someone else and applied, or reset.
   links to samples, signed links and access to files or folders are never saved.
 - Every file is treated as untrusted: damaged or hostile files end in a clear message, never in
   wrong data, a hang or a crash. Details are in [SECURITY.md](../SECURITY.md).
+
+## 17. Server mode
+
+LGV can be served by an LGV server, a company server that keeps the sample files and lets people in
+after they sign in. Such a page is the same LGV; the server only adds its settings to it, and LGV
+then works in server mode:
+
+- **References**: the server's own genomes replace the public ones, in Open → Reference and at
+  start (View → At start open offers the last one opened, the demo or nothing; before any was
+  opened, the server's first genome opens).
+- **Files** come from the server only (paths like `/d/…/sample.bam`); links to other servers are
+  not opened. The browser's sign-in to the server (a cookie) goes with these requests and nowhere
+  else.
+- **Catalog**: a button in the top bar opens the server's list of samples.
+- **Link** copies the server's own link to the view, such as `/open?sample=P-0412&locus=chr7:117559500-117560000`:
+  sample names and loci, never file paths or access keys. It opens the view for anyone allowed to
+  see these samples, after they sign in. Files from this computer and own tracks are not in it (a
+  message names them). Without a link form from the server the button is not shown.
+- **Session expired**: when the server says the sign-in has ended, LGV says **Session expired —
+  sign in again** with a **Sign in** link that comes back to this view. Nothing is retried by itself.
+- **Gene tracks** come from the server; there is no update check and no link to LGV's site (the
+  server's administrator updates LGV).
+- LGV makes no request outside the server. If the server's settings in the page are damaged, LGV
+  says so and works as usual.
+
