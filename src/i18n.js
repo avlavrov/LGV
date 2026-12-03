@@ -132,6 +132,10 @@ const STRINGS = {
     'sig.zero': 'Always include zero', 'sig.log': 'Log scale: ln(1 + x)', 'sig.height': 'Row height', 'sig.h.less': 'Lower', 'sig.h.more': 'Higher', 'sig.reset': 'Back to the file’s settings',
     'err.tdfBad': 'The TDF file is damaged or not TDF: {what}', 'err.bwBad': 'The bigWig file is damaged or not bigWig: {what}', 'err.bbBad': 'The bigBed file is damaged or not bigBed: {what}', 'err.bwBigBed': '{name} is a bigBed file (features); LGV reads bigWig (values) from this family',
     'err.trackFormat': 'Unknown track format: {name}. LGV reads BED, bigBed, bedGraph, VCF, GTF, GFF3, TDF and bigWig', 'err.trackBigGenes': '{name} is a whole-genome annotation, too large to open as one file. For GRCh38 genes turn on View → Ensembl genes (canonical or all transcripts): they are read by region and open at once. For your own file, keep only the lines you need (for example, the genes of a panel)', 'err.trackEmpty': 'No features found in {name}', 'err.trackBig': '{name} is larger than LGV reads at once ({size})', 'err.trackBigGz': '{name} ({packed}) unpacks to more than LGV reads at once ({size}). Open a part of it (for example the lines of the genes you need), or a smaller annotation', 'err.trackMany': '{name} has more than {n} features',
+    // server mode (a page served by an LGV server)
+    'btn.catalog': 'Catalog', 'tip.catalog': 'The server\'s sample catalog', 'host.bad': 'The server\'s settings block in this page is not valid: LGV runs in its normal mode',
+    'launch.badHost': '{n} link(s) were not opened: this server\'s page reads only files of this server', 'link.copiedSkippedHost': 'Link copied. Not in it (not from this server\'s catalog): {names}',
+    'session.expired': 'Session expired — sign in again.', 'session.signIn': 'Sign in', 'err.session': 'Session expired — sign in again ({name})',
   },
   ru: {
     'locus.aria': 'Локус: контиг:начало-конец',
@@ -263,6 +267,10 @@ const STRINGS = {
     'sig.zero': 'Всегда включать ноль', 'sig.log': 'Логарифмическая: ln(1 + x)', 'sig.height': 'Высота ряда', 'sig.h.less': 'Ниже', 'sig.h.more': 'Выше', 'sig.reset': 'Вернуть настройки файла',
     'err.tdfBad': 'Файл TDF повреждён или это не TDF: {what}', 'err.bbBad': 'Файл bigBed повреждён или это не bigBed: {what}', 'err.bwBad': 'Файл bigWig повреждён или это не bigWig: {what}', 'err.bwBigBed': '{name} — файл bigBed (объекты); из этого семейства LGV читает bigWig (значения)',
     'err.trackFormat': 'Неизвестный формат дорожки: {name}. LGV читает BED, bigBed, bedGraph, VCF, GTF, GFF3, TDF и bigWig', 'err.trackBigGenes': '{name} — аннотация всего генома, слишком большая, чтобы открыть её одним файлом. Для генов GRCh38 включите Вид → Гены Ensembl (canonical или все транскрипты): они читаются по участкам и открываются сразу. Из своего файла оставьте только нужные строки (например, гены панели)', 'err.trackEmpty': 'В {name} не найдено объектов', 'err.trackBig': '{name} больше, чем LGV читает за раз ({size})', 'err.trackBigGz': 'В распакованном виде {name} ({packed}) больше, чем LGV читает за раз ({size}). Откройте его часть (например, строки нужных генов) или аннотацию поменьше', 'err.trackMany': 'В {name} больше {n} объектов',
+    // серверный режим (страница отдана сервером LGV)
+    'btn.catalog': 'Каталог', 'tip.catalog': 'Каталог образцов сервера', 'host.bad': 'Блок настроек сервера в этой странице неверен: LGV работает в обычном режиме',
+    'launch.badHost': 'Ссылок не открыто: {n} — страница сервера читает только файлы этого сервера', 'link.copiedSkippedHost': 'Ссылка скопирована. В неё не вошли (не из каталога сервера): {names}',
+    'session.expired': 'Сессия истекла — войдите снова.', 'session.signIn': 'Войти', 'err.session': 'Сессия истекла — войдите снова ({name})',
   },
 };
 const LANGS = [['en', 'English'], ['ru', 'Русский']];
@@ -274,7 +282,8 @@ function t(key, vars) {
   return s;
 }
 // a code without a translation shows the reader's own English text (it is never the bare key)
-function errText(e) { return e && e.code && ('err.' + e.code) in STRINGS.en ? t('err.' + e.code, e.vars) : (e && e.message) || String(e); }
+// a 401 from the page's own server in server mode: the sign-in has ended (sessionExpired: app.js)
+function errText(e) { if (e && e.code === 'auth' && e.vars && e.vars.own && e.vars.status === 401 && typeof sessionExpired === 'function' && sessionExpired()) return t('err.session', e.vars); return e && e.code && ('err.' + e.code) in STRINGS.en ? t('err.' + e.code, e.vars) : (e && e.message) || String(e); }
 // Apply translations to static markup: data-i18n (text), -ph (placeholder), -aria (aria-label), -title.
 function applyI18n(root) {
   document.documentElement.lang = LANG;

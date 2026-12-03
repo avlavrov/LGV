@@ -1,6 +1,85 @@
 // CGV app: state, loading, WebGL read rendering, Canvas2D for ruler/coverage, UI.
 'use strict';
 
+// ======================= Server mode =======================
+// An LGV server puts one data block into the page it serves: <script type="application/json"
+// id="lgv-host"> (data, never run). Present and valid, it switches LGV to server mode: the server's
+// references replace the public presets, gene tracks come from the server (geneBase), there is no
+// update check, a Catalog button appears, and Link builds the server's own link (linkTemplate), never
+// one with file paths or tokens. Every field is checked: known keys only, the right types and lengths,
+// paths on this page's own server only. A bad field is dropped; a block that is not a JSON object (or
+// a page not served over http/https) leaves LGV in its normal mode. Fuzzed in tools/test-fuzz.js.
+const HOST_KEYS = ['references', 'geneBase', 'catalogUrl', 'linkTemplate', 'loginUrl', 'updateCheck'];
+const HOST_REF_KEYS = ['id', 'label', 'fa', 'fai', 'gzi'];
+// A path on the page's own server ('/d/…'): one leading '/', no '//host', no backslash, space or
+// control character; kept only when it resolves to the page's own origin. Returns the absolute URL.
+function ownPath(s, base) {
+  if (typeof s !== 'string' || s.length > 2000 || !/^\/(?![/\\])[^\s\\\x00-\x1f\x7f]*$/.test(s)) return null;
+  try { const b = new URL(base); if (!/^https?:$/.test(b.protocol)) return null; const x = new URL(s, b); return x.origin === b.origin ? x.href : null; } catch (e) { return null; }
+}
+const hostText = (v, max) => typeof v === 'string' && v.length >= 1 && v.length <= max && !/[\x00-\x1f\x7f]/.test(v);
+// A link template: a path of this server; placeholders {sample}, {locus}, {ref} only as whole values
+// of query parameters (`/open?sample={sample}&locus={locus}`); no fragment.
+function okLinkTemplate(s, base) {
+  if (typeof s !== 'string' || s.length > 500 || /#/.test(s) || !ownPath(s, base)) return false;
+  const u = new URL(s, base);
+  if (/[{}]|%7b|%7d/i.test(u.pathname)) return false;
+  for (const [k, v] of u.searchParams) if (/[{}]/.test(k) || (/[{}]/.test(v) && !/^\{(sample|locus|ref)\}$/.test(v))) return false;
+  return true;
+}
+// → { cfg, dropped: [field names] } or null (no server mode). Dropped fields are named, never their values.
+function parseHostConfig(text, base) {
+  let o = null;
+  try { if (typeof text === 'string' && text.length <= 65536) o = JSON.parse(text); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || Array.isArray(o) || !ownPath('/', base)) return null;
+  const cfg = { presets: Object.create(null), geneBase: '', catalogUrl: '', linkTemplate: '', loginUrl: ownPath('/login', base) }, dropped = [];
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (!HOST_KEYS.includes(k)) { dropped.push(String(k).slice(0, 40)); continue; }
+    if (k === 'references') {
+      if (!Array.isArray(v) || v.length > 50) { dropped.push(k); continue; }
+      v.forEach((r, i) => {
+        const ok = r && typeof r === 'object' && !Array.isArray(r) && Object.keys(r).every(x => HOST_REF_KEYS.includes(x))
+          && typeof r.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(r.id) && !['demo', 'last', 'none'].includes(r.id) && !(r.id in cfg.presets)
+          && hostText(r.label, 80) && ownPath(r.fa, base) && (r.fai === undefined || ownPath(r.fai, base)) && (r.gzi === undefined || ownPath(r.gzi, base));
+        if (!ok) { dropped.push(k + '[' + i + ']'); return; }
+        cfg.presets[r.id] = { label: r.label, fa: ownPath(r.fa, base), fai: r.fai === undefined ? null : ownPath(r.fai, base), gzi: r.gzi === undefined ? null : ownPath(r.gzi, base) };
+      });
+    } else if (k === 'updateCheck') { if (v !== false) dropped.push(k); }
+    else if (k === 'linkTemplate') { if (okLinkTemplate(v, base)) cfg.linkTemplate = v; else dropped.push(k); }
+    else { const u = typeof v === 'string' && v.length <= 500 ? ownPath(v, base) : null; if (!u) { dropped.push(k); continue; } cfg[k] = k === 'geneBase' && !u.endsWith('/') ? u + '/' : u; }
+  }
+  return { cfg, dropped };
+}
+// The server's link from its template: {sample} repeats its parameter once per sample, {locus} and
+// {ref} fill theirs; a placeholder with no value drops its parameter.
+function fillLinkTemplate(tpl, base, v) {
+  const u = new URL(tpl, base), p = new URLSearchParams();
+  for (const [k, x] of u.searchParams) {
+    if (x === '{sample}') for (const s of v.samples || []) p.append(k, s);
+    else if (x === '{locus}' || x === '{ref}') { const y = x === '{locus}' ? v.locus : v.ref; if (y) p.append(k, y); }
+    else p.append(k, x);
+  }
+  u.search = p.toString(); u.hash = '';
+  return u.href;
+}
+// The sample id of a server data path /d/<token>/<sampleId>/<file> on the page's origin (never the token).
+function sampleIdOf(url, base) {
+  let x; try { x = new URL(url); if (x.origin !== new URL(base).origin) return null; } catch (e) { return null; }
+  const p = x.pathname.split('/');
+  if (p.length !== 5 || p[1] !== 'd' || !p[2] || !p[3] || !p[4]) return null;
+  try { const id = decodeURIComponent(p[3]); return hostText(id, 200) ? id : null; } catch (e) { return null; }
+}
+// ======================= end of server mode parsing =======================
+const HOST_READ = (() => {
+  const el = typeof document !== 'undefined' && document.getElementById('lgv-host');
+  if (!el) return null;
+  if (el.tagName !== 'SCRIPT' || el.type !== 'application/json') return { cfg: null, bad: true };
+  const r = parseHostConfig(el.textContent, location.href);
+  return r || { cfg: null, bad: true };
+})();
+const HOST = HOST_READ && HOST_READ.cfg; // null: normal mode
+
 // ======================= Display profile =======================
 const DEFAULT_PROFILE = {
   version: 4,
@@ -73,6 +152,7 @@ function sanitizeProfile(p, base) {
 let P = DEFAULT_PROFILE;
 try { const s = localStorage.getItem(PROFILE_KEY); if (s) P = mergeProfile(DEFAULT_PROFILE, JSON.parse(s)); } catch (e) { P = clone(DEFAULT_PROFILE); }
 if (P === DEFAULT_PROFILE) P = clone(DEFAULT_PROFILE);
+if (HOST && !['last', 'demo', 'none'].includes(P.startReference)) P.startReference = 'last'; // a server offers its own references only
 // profile v1 kept the old 8 px default read height; v2 defaults to 10 px
 if (P.version < 4) {
   if (P.version < 2 && P.readHeight === 8) P.readHeight = 10;
@@ -750,6 +830,7 @@ function makeWorker() {
     const x = POOL.wait.get(e.data.id); if (x) { POOL.wait.delete(e.data.id); clearTimeout(x.timer); x.cb(e.data); }
   };
   w.onerror = () => failWorker(w, 'worker');
+  if (PAGE_ORIGIN) w.postMessage({ op: 'origin', origin: PAGE_ORIGIN }); // a blob: worker does not know the page's origin
   return w;
 }
 // Ends every call waiting on worker w with an error, and puts a fresh worker in its place.
@@ -2341,15 +2422,18 @@ async function droppedFiles(dt) {
 // Links: one per line (or separated by spaces). The index is looked for next to each BAM:
 // sample.bam.bai, then sample.bai. The index field applies when there is one link.
 function openUrls() {
-  const links = $('urlBam').value.split(/\s+/).map(x => x.trim()).filter(Boolean);
+  const typed = $('urlBam').value.split(/\s+/).map(x => x.trim()).filter(Boolean);
+  // paths on this page's server ('/d/…') become full links; a server's page reads nothing else
+  const links = typed.map(u => HOST || u.startsWith('/') ? linkUrl(u) : u).filter(Boolean);
   $('toast').hidden = true;
-  if (!links.length) { toast(t('url.need')); return; }
+  if (typed.length > links.length) toast(t(HOST ? 'launch.badHost' : 'launch.bad', { n: typed.length - links.length }), true);
+  if (!links.length) { if (!typed.length) toast(t('url.need')); return; }
   const auth = $('urlAuth').value.trim();
   const headers = auth ? { Authorization: /^bearer\s/i.test(auth) ? auth : 'Bearer ' + auth } : {};
   const trk = links.filter(u => isTrackFile(urlPath(u))), bams = links.filter(u => !trk.includes(u));
   closePanels();
   if (trk.length) openTracks(trk.map(u => new UrlSource(u, headers)));
-  const given = bams.length === 1 ? $('urlBai').value.trim() : '';
+  const given = bams.length === 1 ? linkOrSame($('urlBai').value.trim()) : '';
   (async () => {
     for (const u of bams) {
       const cram = /\.cram$/i.test(urlPath(u)), ext = cram ? '.cram' : '.bam', ie = IDX_EXT[ext];
@@ -2368,11 +2452,19 @@ function addSuffix(url, sfx) { try { const x = new URL(url); x.pathname += sfx; 
 
 // ======================= Reference =======================
 // Public assemblies hosted by the IGV team on S3 (CORS enabled); same list igv.js uses.
-const REF_PRESETS = {
+// A page served by an LGV server offers the server's references instead (server mode).
+const REF_PRESETS = HOST ? HOST.presets : {
   hg38: { label: 'GRCh38 / hg38', fa: 'https://igv-genepattern-org.s3.amazonaws.com/genomes/seq/hg38/hg38.fa' },
   hg19: { label: 'GRCh37 / hg19', fa: 'https://igv-genepattern-org.s3.amazonaws.com/genomes/seq/hg19/hg19.fasta' },
   chm13: { label: 'T2T-CHM13 v2.0', fa: 'https://s3.amazonaws.com/igv.org.genomes/chm13v2.0/chm13v2.0.fa' },
 };
+// the first reference a server offers stands in for GRCh38 as the default at start
+const DEFAULT_REF = HOST ? Object.keys(HOST.presets)[0] || '' : 'hg38';
+// sources of a preset: its own .fai / .gzi when it names them, else next to the FASTA
+function refSources(pr) {
+  const gz = /\.gz$/i.test(urlPath(pr.fa));
+  return { fa: new UrlSource(pr.fa), fai: new UrlSource(pr.fai || addSuffix(pr.fa, '.fai')), gzi: gz ? new UrlSource(pr.gzi || addSuffix(pr.fa, '.gzi')) : null };
+}
 function pickRefFiles(files) {
   const L = f => f.name.toLowerCase();
   const fa = [...files].find(f => /\.(fa|fasta|fna)(\.gz)?$/.test(L(f)));
@@ -2456,7 +2548,10 @@ function updateRefInfo() {
 $('pickRef').onchange = e => { const r = pickRefFiles(e.target.files); e.target.value = ''; if (!r) { toast(t('ref.failed', { msg: t('err.faEmpty') })); return; } openReference(r); };
 $('refPreset').onchange = e => { const p = REF_PRESETS[e.target.value]; if (p) $('refUrl').value = p.fa; };
 $('loadRef').onclick = () => {
-  const u = $('refUrl').value.trim(); if (!u) return;
+  let u = $('refUrl').value.trim(); if (!u) return;
+  const pre = Object.values(REF_PRESETS).find(p => p.fa === u);
+  if (pre) { openReference(refSources(pre)); return; }
+  u = linkOrSame(u); if (!u) { toast(t(HOST ? 'launch.badHost' : 'launch.bad', { n: 1 }), true); return; }
   const gz = /\.gz(\?|$)/i.test(u);
   openReference({ fa: new UrlSource(u), fai: new UrlSource(addSuffix(u, '.fai')), gzi: gz ? new UrlSource(addSuffix(u, '.gzi')) : null });
 };
@@ -2894,10 +2989,10 @@ async function openTracks(srcs) {
 // link. Only parts of these public files are requested; nothing about the user's data is sent.
 const GENE_SITE = 'https://avlavrov.github.io/LGV/genes/';
 const GENE_SETS = { canonical: { file: 'ensembl.canonical.grch38.bb', label: 'gene.canonical' }, all: { file: 'ensembl.all.grch38.bb', label: 'gene.all' } };
-function geneSetUrl(k) { const here = typeof location !== 'undefined' && location.protocol === 'https:' && location.hostname === 'avlavrov.github.io'; return (here ? new URL('genes/', location.href).href : GENE_SITE) + GENE_SETS[k].file; }
+function geneSetUrl(k) { if (HOST) return HOST.geneBase ? HOST.geneBase + GENE_SETS[k].file : null; const here = typeof location !== 'undefined' && location.protocol === 'https:' && location.hostname === 'avlavrov.github.io'; return (here ? new URL('genes/', location.href).href : GENE_SITE) + GENE_SETS[k].file; }
 async function applyGeneSets() {
   for (const k of Object.keys(GENE_SETS)) {
-    const want = !!P.geneSets[k] && genesActive(), have = ANN.tracks.find(a => a.geneSet === k);
+    const want = !!P.geneSets[k] && genesActive() && !!geneSetUrl(k), have = ANN.tracks.find(a => a.geneSet === k);
     if (want && !have) {
       try { ANN.tracks.push(await openBigBedTrack(new UrlSource(geneSetUrl(k)), 'geneset:' + k, { geneSet: k, type: 'genes', name: t(GENE_SETS[k].label) })); }
       catch (e) { toast(t('track.failed', { name: t(GENE_SETS[k].label), msg: errText(e) }), true); }
@@ -3105,6 +3200,7 @@ async function startup() {
   const cyto = $('cgv-cyto'); if (cyto) parseCyto(cyto.textContent);
   const mane = $('cgv-mane');
   if (mane && mane.textContent.trim()) loadGenes(mane.textContent.trim()).then(() => { S._g38 = null; draw(); }).catch(e => console.error(e));
+  if (HOST_READ) hostNotice();
   const L = launchParams();
   if (L) { openLaunch(L); return; }
   let what = P.startReference, pr = null;
@@ -3116,12 +3212,12 @@ async function startup() {
       return;
     }
     if (v && v.kind === 'url' && okLink(v.url)) pr = { fa: v.url, label: urlPath(v.url).split('/').pop() || v.url };
-    else what = v && v.kind === 'preset' && REF_PRESETS[v.key] ? v.key : 'hg38';
+    else what = v && v.kind === 'preset' && REF_PRESETS[v.key] ? v.key : DEFAULT_REF;
   }
   if (what === 'demo') { openDemo(); return; }
   pr = pr || REF_PRESETS[what]; if (!pr) return;
   $('refUrl').value = pr.fa;
-  const ok = await openReference({ fa: new UrlSource(pr.fa), fai: new UrlSource(addSuffix(pr.fa, '.fai')) }, { quiet: true, noGoto: true, ifIdle: true });
+  const ok = await openReference(refSources(pr), { quiet: true, noGoto: true, ifIdle: true });
   if (ok === 'busy') return; // the user opened something first
   if (!ok) { toast(t('start.refFailed', { name: pr.label }), true); openDemo(); return; }
   toast(t('start.ref', { name: pr.label }));
@@ -3144,26 +3240,40 @@ const START_GENE = 'BRCA1';
 //   index  the index of the BAM / CRAM files, in the same order (else looked for next to each file)
 //   locus  loci or genes; several separated by spaces open side by side
 // Only https links (and http on this computer) are read. Access tokens are never taken from a link.
-const okLink = u => { try { const x = new URL(u); return x.protocol === 'https:' || (x.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(x.hostname)); } catch (e) { return false; } };
+// Paths on the page's own server ('/d/…') are read too (resolved against the page); a page served by
+// an LGV server (server mode) reads only its own server.
+const webLink = u => { try { const x = new URL(u); return x.protocol === 'https:' || (x.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(x.hostname)); } catch (e) { return false; } };
+// → the link to read (a path made absolute), or null when it may not be read
+function linkUrl(u) {
+  if (typeof u !== 'string') return null;
+  if (u.startsWith('/')) { const x = ownPath(u, location.href); return x && webLink(x) ? x : null; }
+  if (HOST) return isPageOrigin(u) && webLink(u) ? new URL(u).href : null;
+  return webLink(u) ? u : null;
+}
+const okLink = u => !!linkUrl(u);
+// a typed link: an own path or (server mode) any link is checked; otherwise taken as typed, as before
+const linkOrSame = u => !u ? '' : HOST || u.startsWith('/') ? linkUrl(u) : u;
 function launchParams() {
   const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));
   const get = k => [...q.getAll(k), ...h.getAll(k)].map(v => v.trim()).filter(Boolean);
   const L = { ref: get('ref')[0] || '', files: get('file').slice(0, 50), index: get('index').slice(0, 50), locus: get('locus').join(' ').slice(0, 2000) };
   if (!L.ref && !L.files.length && !L.locus) return null;
   const bad = [...L.files, ...L.index, ...(REF_PRESETS[L.ref] || L.ref === 'demo' || !L.ref ? [] : [L.ref])].filter(u => !okLink(u));
-  L.files = L.files.filter(okLink); L.index = L.index.filter(okLink);
+  L.files = L.files.map(linkUrl).filter(Boolean); L.index = L.index.map(linkUrl).filter(Boolean);
+  if (L.ref && !REF_PRESETS[L.ref] && L.ref !== 'demo') L.ref = linkUrl(L.ref) || '';
   if (bad.length) L.bad = bad;
   return L;
 }
 async function openLaunch(L) {
-  if (L.bad) toast(t('launch.bad', { n: L.bad.length }), true);
+  if (L.bad) toast(t(HOST ? 'launch.badHost' : 'launch.bad', { n: L.bad.length }), true);
   if (L.ref === 'demo') { await openDemo(); }
   else {
-    const pr = REF_PRESETS[L.ref || P.startReference] || (L.ref && okLink(L.ref) ? { fa: L.ref, label: urlPath(L.ref).split('/').pop() } : null);
+    // server mode, no ref given: the last server reference opened here, else the server's first
+    const last = HOST && !L.ref && getLastRef(), dflt = HOST ? (last && last.kind === 'preset' && REF_PRESETS[last.key] ? last.key : DEFAULT_REF) : P.startReference;
+    const pr = REF_PRESETS[L.ref || dflt] || (L.ref && okLink(L.ref) ? { fa: L.ref, label: urlPath(L.ref).split('/').pop() } : null);
     if (pr) {
-      const gz = /\.gz$/i.test(urlPath(pr.fa));
       $('refUrl').value = pr.fa;
-      const ok = await openReference({ fa: new UrlSource(pr.fa), fai: new UrlSource(addSuffix(pr.fa, '.fai')), gzi: gz ? new UrlSource(addSuffix(pr.fa, '.gzi')) : null }, { quiet: true, noGoto: true });
+      const ok = await openReference(refSources(pr), { quiet: true, noGoto: true });
       if (!ok) toast(t('start.refFailedLink', { name: pr.label || pr.fa }), true);
     }
   }
@@ -3198,9 +3308,20 @@ function viewLink() {
   if (S.contigs) p.append('locus', S.panels.map(panelLocus).join(' ').replace(/,/g, ''));
   return { url: location.href.replace(/[?#].*$/, '') + '#' + p.toString(), skipped };
 }
+// Server mode: the server's own link from its template (`/open?sample=…&locus=…`): sample ids from the
+// data paths /d/<token>/<sampleId>/<file>, the loci of every panel, the server reference's id. No file
+// paths and no tokens; samples opened otherwise are named as left out.
+function serverLink() {
+  const samples = [], skipped = [];
+  for (const T of S.tracks) { const id = T.bam.src instanceof UrlSource && sampleIdOf(T.bam.src.url, location.href); if (id) { if (!samples.includes(id)) samples.push(id); } else skipped.push(T.name); }
+  for (const a of ANN.tracks) if (!a.geneSet) skipped.push(a.name);
+  const u = S.fasta && S.fasta.src && S.fasta.src.url, ref = Object.keys(REF_PRESETS).find(k => REF_PRESETS[k].fa === u) || '';
+  const locus = S.contigs ? S.panels.map(panelLocus).join(' ').replace(/,/g, '') : '';
+  return { url: fillLinkTemplate(HOST.linkTemplate, location.href, { samples, locus, ref }), skipped };
+}
 $('copyLink').onclick = () => {
-  const { url, skipped } = viewLink();
-  navigator.clipboard.writeText(url).then(() => toast(skipped.length ? t('link.copiedSkipped', { names: skipped.join(', ') }) : t('link.copied'), !!skipped.length), () => toast(t('copyFail')));
+  const { url, skipped } = HOST ? serverLink() : viewLink();
+  navigator.clipboard.writeText(url).then(() => toast(skipped.length ? t(HOST ? 'link.copiedSkippedHost' : 'link.copiedSkipped', { names: skipped.join(', ') }) : t('link.copied'), !!skipped.length), () => toast(t('copyFail')));
 };
 
 // ======================= Snapshot =======================
@@ -3240,6 +3361,7 @@ const LGV_SRC = 'https://github.com/avlavrov/LGV';
 // which build this is: 'LGV' (main) or 'LGVt' (main + the transcriptome modules); set by tools/build.js
 const LGV_FLAVOR = '__FLAVOR__';
 async function checkUpdate() {
+  if (HOST) return; // a page served by an LGV server: the server's admin updates LGV
   if (typeof location !== 'undefined' && location.hostname === 'avlavrov.github.io') return; // the site itself is the latest
   if (LGV_FLAVOR !== 'LGV') return; // the transcriptome build (LGVt) is not compared with the main version
   try {
@@ -3282,7 +3404,7 @@ function showAbout() {
   add('p', t('about.copy'));
   // where LGV lives: the site and the source code (plain links; opened only when clicked)
   const links = add('p', '');
-  for (const [k, u] of [['about.online', LGV_SITE], ['about.source', LGV_SRC]]) {
+  for (const [k, u] of HOST ? [['about.source', LGV_SRC]] : [['about.online', LGV_SITE], ['about.source', LGV_SRC]]) {
     if (links.childNodes.length) links.append(' · ');
     const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = t(k); links.append(a);
   }
@@ -3302,4 +3424,42 @@ function showAbout() {
   closePanels(); $('aboutPanel').hidden = false;
 }
 $('aboutBtn').onclick = () => { if ($('aboutPanel').hidden) showAbout(); else $('aboutPanel').hidden = true; };
-startup().finally(() => setTimeout(checkUpdate, 3000)); // the update check after the start message
+// ---- Server mode: the page's controls, the block's notice, the end of a session ----
+function hostNotice() {
+  if (HOST_READ.bad) { diag('host', 'lgv-host block not valid: normal mode'); return; } // the message: after the start
+  diag('host', 'server mode: ' + Object.keys(HOST.presets).length + ' reference(s)');
+  for (const f of HOST_READ.dropped) diag('host', 'lgv-host field dropped: ' + f);
+}
+if (HOST) {
+  // the server's references replace the public ones in Open → Reference and in View → At start open
+  const sel = $('refPreset');
+  for (const o of [...sel.options]) if (o.value) o.remove();
+  for (const k of Object.keys(HOST.presets)) { const o = document.createElement('option'); o.value = k; o.textContent = HOST.presets[k].label; sel.append(o); }
+  for (const o of [...$('startRef').options]) if (!['last', 'demo', 'none'].includes(o.value)) o.remove();
+  if (HOST.catalogUrl) { $('catalogBtn').href = HOST.catalogUrl; $('catalogBtn').hidden = false; }
+  if (!HOST.linkTemplate) $('copyLink').hidden = true; // a link with file paths would carry the server's tokens
+}
+// A 401 from the page's own server in server mode: the sign-in has ended. One message with a link to
+// sign in again; it returns to the server's link for this view (never to a path with tokens). Nothing is
+// retried. Called through errText(), so every place that shows a reading error shows this message.
+let sessionShown = 0;
+function sessionExpired() {
+  if (!HOST) return false;
+  if (Date.now() - sessionShown > 1000) {
+    sessionShown = Date.now(); diag('session', '401 from this server: sign-in needed');
+    let next = location.pathname;
+    try { if (HOST.linkTemplate) { const u = new URL(serverLink().url); next = u.pathname + u.search; } } catch (e) { /* the page's path */ }
+    const href = HOST.loginUrl + (HOST.loginUrl.includes('?') ? '&' : '?') + 'next=' + encodeURIComponent(next);
+    setTimeout(() => { // after the message of the place that met the error (and the graphics warning at start)
+      const el = $('toast');
+      el.innerHTML = `<span>${esc(t('session.expired'))} <a href="${esc(href)}">${esc(t('session.signIn'))}</a></span><button class="toast-x" aria-label="${esc(t('btn.close'))}">×</button>`;
+      el.hidden = false; clearTimeout(toastTimer);
+    }, GL_SOFTWARE && performance.now() < 1800 ? 1800 - performance.now() : 0);
+  }
+  return true;
+}
+startup().finally(() => {
+  // after the start messages (and the graphics warning, if there is one), so it stays
+  if (HOST_READ && HOST_READ.bad) setTimeout(() => toast(t('host.bad'), true), GL_SOFTWARE ? 1800 : 0);
+  setTimeout(checkUpdate, 3000); // the update check after the start message
+});

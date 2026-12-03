@@ -282,6 +282,92 @@ async function readAllWays(bam, bai) {
     ok(!probs.length && ({}).polluted === undefined && Object.prototype.polluted === undefined, `pasted profile: ${evil.length} hostile profiles, all values back in range, no prototype pollution` + (probs.length ? ': ' + probs.join('; ') : ''));
   }
 
+  // 9. server mode: the lgv-host block, paths on the page's own server, the link template and the
+  // launch parameters (functions taken from app.js as they are). Rule: whatever the input, every link
+  // LGV keeps stays on the page's origin (server mode) or is an https link (normal mode); nothing throws.
+  {
+    const BASE = 'https://lgv.lab.local/viewer/', ORIGIN = 'https://lgv.lab.local';
+    const sx = { URL, URLSearchParams, HOST: null, REF_PRESETS: { hg38: { fa: 'https://x/hg38.fa' } }, location: { href: BASE, origin: ORIGIN, search: '', hash: '' },
+      isPageOrigin: u => { try { return new URL(u).origin === ORIGIN; } catch (e) { return false; } } };
+    vm.createContext(sx);
+    vm.runInContext(grab('const HOST_KEYS', '// ======================= end of server mode parsing') + grab('const webLink = ', 'async function openLaunch') +
+      ';this.parseHostConfig = parseHostConfig; this.ownPath = ownPath; this.fillLinkTemplate = fillLinkTemplate; this.sampleIdOf = sampleIdOf; this.okLinkTemplate = okLinkTemplate;', sx);
+    const same = u => { try { return new URL(u).origin === ORIGIN; } catch (e) { return false; } };
+    const PIECES = ['/', '//', '\\', '/\\', 'evil.com', '@evil.com', ':', '..', '/..', '%2F', '%2f%2f', '%5C', '\t', '\n', ' ', '\u0000', '∕', '／', 'javascript:alert(1)', 'data:text/html,x', 'http://evil.com', 'https://evil.com', 'https://lgv.lab.local', 'https://lgv.lab.local.evil.com', '?', '#', '&', '=', 'd', 'tok', 'S1', 'x.bam', '.bai', '{sample}', '{locus}', '{ref}', '{', '}', '%7B', 'file:', 'blob:', '"', '<', "'"];
+    const junk = n => { let s = ''; for (let i = 0; i < n; i++) s += PIECES[rnd(PIECES.length)]; return s; };
+    // own paths
+    const bad = [];
+    for (let i = 0; i < ROUNDS * 10; i++) { const s = (rnd(2) ? '/' : '') + junk(1 + rnd(6)), r = sx.ownPath(s, BASE); if (r !== null && !same(r)) bad.push(JSON.stringify(s) + ' → ' + r); }
+    for (const s of ['//evil.com/x', '/\\evil.com/x', '/\t/evil.com', '\\\\evil.com', 'https://evil.com/d/x', 'javascript:alert(1)', '/%0a/evil.com']) { const r = sx.ownPath(s, BASE); if (r !== null && !same(r)) bad.push(JSON.stringify(s) + ' → ' + r); }
+    const good = sx.ownPath('/d/tok/S1/x.bam', BASE) === ORIGIN + '/d/tok/S1/x.bam' && sx.ownPath('//evil.com/x', BASE) === null && sx.ownPath('/\\evil.com', BASE) === null && sx.ownPath('/x', 'file:///home/a/LGV.html') === null;
+    ok(!bad.length && good, `own paths ('/d/…'): ${ROUNDS * 10 + 7} odd inputs, every path kept is on the page's origin; //host, \\host, schemes and pages from disk refused` + (bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''));
+    // launch parameters, normal and server mode
+    const badL = []; let thrown = 0;
+    for (const host of [null, { presets: Object.create(null) }]) {
+      sx.HOST = host; sx.REF_PRESETS = host ? host.presets : { hg38: { fa: 'https://x/hg38.fa' } };
+      for (let i = 0; i < ROUNDS * 5; i++) {
+        const parts = []; for (let k = 0, n = 1 + rnd(5); k < n; k++) parts.push(['file', 'index', 'ref', 'locus', 'x'][rnd(5)] + '=' + (rnd(3) ? encodeURIComponent(junk(1 + rnd(5))) : junk(1 + rnd(5))));
+        sx.location.hash = '#' + parts.join('&'); sx.location.search = rnd(4) ? '' : '?' + parts.reverse().join('&');
+        let L; try { L = vm.runInContext('launchParams()', sx); } catch (e) { thrown++; continue; }
+        if (!L) continue;
+        const keep = [...L.files, ...L.index, ...(L.ref && !sx.REF_PRESETS[L.ref] && L.ref !== 'demo' ? [L.ref] : [])];
+        for (const u of keep) { let x = null; try { x = new URL(u); } catch (e) { /* bad */ } if (!x || (host ? x.origin !== ORIGIN : !(x.protocol === 'https:' || (x.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(x.hostname))))) badL.push((host ? 'server ' : 'normal ') + u); }
+      }
+    }
+    sx.HOST = { presets: Object.create(null) }; sx.location.search = ''; sx.location.hash = '#file=/d/tok/S1/x.bam&file=https://evil.com/y.bam&locus=chr1:1000';
+    const Ls = vm.runInContext('launchParams()', sx);
+    sx.HOST = null; sx.REF_PRESETS = { hg38: {} }; sx.location.hash = '#ref=hg38&file=/d/tok/S1/x.bam&file=https://other.org/y.bam';
+    const Ln = vm.runInContext('launchParams()', sx);
+    const exp = Ls && Ls.files.join() === ORIGIN + '/d/tok/S1/x.bam' && Ls.bad.length === 1 && Ln && Ln.files.join() === ORIGIN + '/d/tok/S1/x.bam,https://other.org/y.bam' && !Ln.bad;
+    ok(!badL.length && !thrown && exp, `launch parameters: ${ROUNDS * 10} odd addresses (normal and server mode), every link kept is https or this page's server (server mode: only it); '/d/…' made absolute` + (badL.length || thrown ? `: thrown ${thrown}; ` + badL.slice(0, 3).join('; ') : ''));
+    // the lgv-host block
+    const valid = { references: [{ id: 'grch38', label: 'GRCh38', fa: '/ref/grch38/genome.fa', fai: '/ref/grch38/genome.fa.fai' }], geneBase: '/genes', catalogUrl: '/catalog', linkTemplate: '/open?sample={sample}&locus={locus}&ref={ref}', updateCheck: false };
+    const v = sx.parseHostConfig(JSON.stringify(valid), BASE);
+    const vOk = v && !v.dropped.length && v.cfg.presets.grch38.fa === ORIGIN + '/ref/grch38/genome.fa' && v.cfg.geneBase === ORIGIN + '/genes/' && v.cfg.catalogUrl === ORIGIN + '/catalog' && v.cfg.loginUrl === ORIGIN + '/login';
+    const hostile = [
+      ['not JSON', '{references:', null], ['an array', '[]', null], ['a string', '"x"', null], ['null', 'null', null], ['too long', JSON.stringify({ catalogUrl: '/' + 'x'.repeat(70000) }), null],
+      ['other host', JSON.stringify({ geneBase: 'https://avlavrov.github.io/LGV/genes/' }), ['geneBase']],
+      ['//host', JSON.stringify({ catalogUrl: '//evil.com/c' }), ['catalogUrl']],
+      ['scheme', JSON.stringify({ catalogUrl: 'javascript:alert(1)' }), ['catalogUrl']],
+      ['S3 reference', JSON.stringify({ references: [{ id: 'hg38', label: 'x', fa: 'https://igv-genepattern-org.s3.amazonaws.com/genomes/seq/hg38/hg38.fa' }] }), ['references[0]']],
+      ['extra key in a reference', JSON.stringify({ references: [{ id: 'a', label: 'x', fa: '/a.fa', url: '/b' }] }), ['references[0]']],
+      ['reserved and repeated ids', JSON.stringify({ references: [{ id: 'demo', label: 'x', fa: '/a.fa' }, { id: 'a', label: 'x', fa: '/a.fa' }, { id: 'a', label: 'y', fa: '/b.fa' }, { id: '__proto__', label: 'x', fa: '/a.fa' }] }), ['references[0]', 'references[2]', 'references[3]']],
+      ['unknown keys', '{"__proto__": {"polluted": 1}, "constructor": 1, "evil": "x"}', ['__proto__', 'constructor', 'evil']],
+      ['template elsewhere', JSON.stringify({ linkTemplate: 'https://evil.com/open?sample={sample}' }), ['linkTemplate']],
+      ['template with a path placeholder', JSON.stringify({ linkTemplate: '/open/{sample}' }), ['linkTemplate']],
+      ['template with an unknown placeholder', JSON.stringify({ linkTemplate: '/open?s={token}' }), ['linkTemplate']],
+      ['updateCheck true', JSON.stringify({ updateCheck: true }), ['updateCheck']],
+      ['wrong types', JSON.stringify({ references: {}, geneBase: 1, catalogUrl: ['/c'], linkTemplate: null }), ['references', 'geneBase', 'catalogUrl', 'linkTemplate']],
+    ];
+    const probs = [];
+    for (const [name, text, want] of hostile) {
+      const r = sx.parseHostConfig(text, BASE);
+      if (want === null ? r !== null : !r || JSON.stringify(r.dropped) !== JSON.stringify(want)) probs.push(name + ': ' + JSON.stringify(r && r.dropped));
+    }
+    if (sx.parseHostConfig(JSON.stringify(valid), 'file:///home/a/LGV.html') !== null) probs.push('a page from disk took server mode');
+    // random damage of a valid block: never an exception, every kept path on the origin
+    const vt = JSON.stringify(valid); let fine = 0, nulls = 0;
+    for (let i = 0; i < ROUNDS * 10; i++) {
+      const b = vt.split('');
+      for (let k = 0, n = 1 + rnd(4); k < n; k++) { const at = rnd(b.length); if (rnd(2)) b[at] = PIECES[rnd(PIECES.length)]; else b.splice(at, 0, PIECES[rnd(PIECES.length)]); }
+      let r; try { r = sx.parseHostConfig(b.join(''), BASE); } catch (e) { probs.push('threw ' + e.message); continue; }
+      if (!r) { nulls++; continue; }
+      fine++;
+      const c = r.cfg, urls = [c.geneBase, c.catalogUrl, c.loginUrl, ...Object.values(c.presets).flatMap(p => [p.fa, p.fai, p.gzi])].filter(Boolean);
+      for (const u of urls) if (!same(u)) probs.push('kept ' + u);
+      if (c.linkTemplate && !sx.okLinkTemplate(c.linkTemplate, BASE)) probs.push('kept template ' + c.linkTemplate);
+      for (const id of Object.keys(c.presets)) if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(id)) probs.push('kept id ' + id);
+      if (c.linkTemplate) { const out = sx.fillLinkTemplate(c.linkTemplate, BASE, { samples: [junk(3), 'S1'], locus: junk(4), ref: 'grch38' }); if (!same(out) || /[{}]/.test(new URL(out).pathname)) probs.push('link ' + out); }
+    }
+    ok(vOk && !probs.length && ({}).polluted === undefined, `lgv-host block: a valid block read whole; ${hostile.length} hostile blocks; ${ROUNDS * 10} damaged copies (${fine} read, ${nulls} not JSON objects): every kept path on the page's origin, bad fields dropped by name` + (probs.length ? ': ' + probs.slice(0, 4).join('; ') : ''));
+    // the server's link and sample ids
+    const link = sx.fillLinkTemplate('/open?project=p1&sample={sample}&locus={locus}&ref={ref}', BASE, { samples: ['S 1', 'S&2'], locus: 'chr1:100-200 CFTR', ref: '' });
+    const ids = [sx.sampleIdOf(ORIGIN + '/d/SECRET/S1/x.bam', BASE), sx.sampleIdOf(ORIGIN + '/d/SECRET/P%2D0412/x.cram', BASE), sx.sampleIdOf('https://evil.com/d/SECRET/S1/x.bam', BASE), sx.sampleIdOf(ORIGIN + '/d/SECRET/S1/sub/x.bam', BASE), sx.sampleIdOf(ORIGIN + '/x/SECRET/S1/x.bam', BASE)];
+    const lp = new URL(link).searchParams;
+    ok(lp.getAll('sample').join('|') === 'S 1|S&2' && lp.get('locus') === 'chr1:100-200 CFTR' && !lp.has('ref') && lp.get('project') === 'p1' && JSON.stringify(ids) === '["S1","P-0412",null,null,null]' && !/SECRET/.test(link),
+      'link template: one sample parameter per sample, loci in one, an empty placeholder drops its parameter; sample ids only from /d/<token>/<id>/<file> on this origin, never the token: ' + link);
+  }
+
   console.log(fails ? `\n${fails} check(s) failed` : '\nAll fuzz checks passed');
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

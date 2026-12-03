@@ -22,6 +22,7 @@ const FORBIDDEN = [
   [/<script[^>]*\bsrc=|<link[^>]*\bhref=["']https?:/i, 'a remote script or stylesheet'],
   [/window\.(opener|parent|top)\b/, 'talking to other windows'],
   [/document\.cookie/, 'cookies'],
+  [/credentials\s*:\s*['"]include/, 'requests with cookies to other sites'],
 ];
 // allowed only in the listed files; every other use fails
 const PLACES = [
@@ -29,6 +30,9 @@ const PLACES = [
   [code => /(^|[^.\w$])fetch\s*\(/.test(code.replace(/\basync\s+fetch\s*\(/g, '')),
     (f, code) => (f === 'src/core.js' && /\bfetch\s*\(\s*this\.url/.test(code)) || (f === 'src/app.js' && /\bfetch\s*\(\s*(UPDATE_URL|SAVE_URL)\b/.test(code)),
     'network request outside UrlSource and the update check (only links the user gave are read)'],
+  // cookies only to the page's own server: one place, guarded by the same-origin check (see below)
+  [code => /same-origin/.test(code), (f, code) => f === 'src/core.js' && /credentials: own \? 'same-origin' : 'omit'/.test(code), 'credentials other than \'omit\' outside UrlSource\'s same-origin check'],
+  [code => /\bcredentials\s*:/.test(code) && !/credentials:\s*'omit'/.test(code), (f, code) => f === 'src/core.js' && /credentials: own \? 'same-origin' : 'omit'/.test(code), 'a request whose credentials are not \'omit\''],
   [code => /localStorage/.test(code), (f, code) => (f === 'src/app.js' && /PROFILE_KEY|LASTREF_KEY/.test(code)) || (f === 'src/signalview.js' && /SIG_PREF_KEY/.test(code)), 'browser storage other than the display profile, the last reference and the signal tracks\' drawing choices'],
   // IndexedDB keeps only the places (folders) the pickers open in
   [code => /indexedDB/.test(code), (f, code) => f === 'src/app.js' && /PLACE_DB/.test(code), 'IndexedDB other than the pickers\' places'],
@@ -61,9 +65,22 @@ for (const f of ['src/core.js', 'src/compress.js', 'src/htscodecs.js', 'src/cram
 // every reader of file data has a fuzzing campaign in the tests
 {
   const tests = ['tools/test-fuzz.js', 'tools/test-cram.js', 'tools/test-signal.js'].map(f => fs.readFileSync(R(f), 'utf8')).join('\n');
-  const need = { 'BAM records': /BAM records, damage/, 'BAM header': /BAM header, damage/, BAI: /BAI index, damaged/, BGZF: /BGZF block headers/, '.fai': /FASTA index \(\.fai\), damaged/, '.gzi': /FASTA \.gzi, damaged/, 'FASTA indexing': /FASTA indexed in the browser, damaged/, CRAM: /fuzzing records/, 'CRAM codecs': /fuzzing/, locus: /locus field/, profile: /pasted profile/, 'annotation tracks': /Annotation tracks \(BED/, 'TDF and bigWig': /fuzz \$\{name\}/ };
+  const need = { 'BAM records': /BAM records, damage/, 'BAM header': /BAM header, damage/, BAI: /BAI index, damaged/, BGZF: /BGZF block headers/, '.fai': /FASTA index \(\.fai\), damaged/, '.gzi': /FASTA \.gzi, damaged/, 'FASTA indexing': /FASTA indexed in the browser, damaged/, CRAM: /fuzzing records/, 'CRAM codecs': /fuzzing/, locus: /locus field/, profile: /pasted profile/, 'lgv-host block': /lgv-host block:/, 'launch parameters': /launch parameters:/, 'annotation tracks': /Annotation tracks \(BED/, 'TDF and bigWig': /fuzz \$\{name\}/ };
   const miss = Object.keys(need).filter(k => !need[k].test(tests));
   if (miss.length) { fails++; console.log('FAIL no fuzzing campaign for: ' + miss.join(', ')); } else console.log('OK   every file reader has a fuzzing campaign: ' + Object.keys(need).join(', '));
+}
+// server mode (SECURITY.md): UrlSource sends cookies only when the link's origin is exactly the page's
+// own (http/https) origin, and the host block's paths must stay on that origin
+{
+  const core = fs.readFileSync(R('src/core.js'), 'utf8'), app = fs.readFileSync(R('src/app.js'), 'utf8');
+  const need = [
+    [core, /const own = isPageOrigin\(this\.url\);/, 'UrlSource decides cookies by isPageOrigin(this.url)'],
+    [core, /function isPageOrigin\(u\) \{ if \(!PAGE_ORIGIN\) return false; try \{ return new URL\(u\)\.origin === PAGE_ORIGIN; \}/, 'isPageOrigin compares the exact origin'],
+    [core, /let PAGE_ORIGIN = typeof location !== 'undefined' && \/\^https\?:\$\/\.test\(location\.protocol\) \? location\.origin : '';/, 'PAGE_ORIGIN only for http/https pages'],
+    [app, /return x\.origin === b\.origin \? x\.href : null;/, 'ownPath keeps only paths on the page\'s origin'],
+  ];
+  const miss = need.filter(([src, re]) => !re.test(src)).map(x => x[2]);
+  if (miss.length) { fails++; console.log('FAIL server-mode checks changed: ' + miss.join('; ')); } else console.log('OK   server mode: cookies only to the page\'s own origin; host paths same-origin only');
 }
 // top-level names must not repeat across the scripts that share one page (core + cram + app + i18n)
 {
