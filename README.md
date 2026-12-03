@@ -113,7 +113,8 @@ or fonts, and network access only for data the user points to.
 node tools/gen-demo.js                      # demo data in demo/
 node tools/test-core.js                     # core checks on the demo data
 node tools/test-cram.js                     # CRAM checks against the same data as BAM, with fuzzing
-node tools/test-fuzz.js                     # fuzzing of BGZF, BAM, BAI, FASTA/.fai/.gzi, locus field, profile
+node tools/test-fuzz.js                     # fuzzing of BGZF, BAM, BAI, FASTA/.fai/.gzi, locus field, profile, launch links, lgv-host block
+python3 tools/test-server-mode.py           # server mode end to end: tools/test-server.js + headless Chromium (Playwright)
 node tools/test-signal.js                   # TDF and bigWig on files from IGV, igvtools, UCSC tools, bigtools; fuzzing
 python3 tools/make-signal-tests.py [big]    # synthetic TDF / bigWig test files (big: large ones for speed)
 node tools/gen-longreads.js DIR [n] [len]   # long-read test set (a plasmid, nanopore-like reads) for speed checks
