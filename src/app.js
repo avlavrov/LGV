@@ -7,15 +7,34 @@
 // references replace the public presets, gene tracks come from the server (geneBase), there is no
 // update check, a Catalog button appears, and Link builds the server's own link (linkTemplate), never
 // one with file paths or tokens. Every field is checked: known keys only, the right types and lengths,
-// paths on this page's own server only. A bad field is dropped; a block that is not a JSON object (or
-// a page not served over http/https) leaves LGV in its normal mode. Fuzzed in tools/test-fuzz.js.
-const HOST_KEYS = ['references', 'geneBase', 'catalogUrl', 'linkTemplate', 'loginUrl', 'updateCheck'];
+// paths on this page's own server only. A bad field is dropped. A block that is present but broken (not
+// a JSON object, too long, or a page not served over http/https) fails closed: LGV runs locked — this
+// server's data paths only, no public presets, no gene site, no update check, no Link — with a message.
+// Only a page without any block is the normal LGV. Fuzzed in tools/test-fuzz.js.
+const HOST_KEYS = ['references', 'geneBase', 'catalogUrl', 'linkTemplate', 'loginUrl', 'updateCheck', 'dataPaths'];
+// data and references a link may name, when the block does not list its own (dataPaths)
+const HOST_DATA_PATHS = ['/d/', '/ref/'];
 const HOST_REF_KEYS = ['id', 'label', 'fa', 'fai', 'gzi'];
 // A path on the page's own server ('/d/…'): one leading '/', no '//host', no backslash, space or
 // control character; kept only when it resolves to the page's own origin. Returns the absolute URL.
 function ownPath(s, base) {
   if (typeof s !== 'string' || s.length > 2000 || !/^\/(?![/\\])[^\s\\\x00-\x1f\x7f]*$/.test(s)) return null;
-  try { const b = new URL(base); if (!/^https?:$/.test(b.protocol)) return null; const x = new URL(s, b); return x.origin === b.origin ? x.href : null; } catch (e) { return null; }
+  // the resolved path must not turn into '//host' (a protocol-relative address wherever it is reused)
+  try { const b = new URL(base); if (!/^https?:$/.test(b.protocol)) return null; const x = new URL(s, b); return x.origin === b.origin && !/^\/\/|\\/.test(x.pathname) ? x.href : null; } catch (e) { return null; }
+}
+// A link under one of the server's data prefixes, path compared as written: no '..' or '.' segment,
+// no '//', no backslash, no encoded '/', backslash, '.' or '%', and the path decoded once must equal what the
+// browser will request. Keeps a crafted link from reaching any other endpoint of the server with the
+// session cookie (e.g. /logout). → true / false.
+function onDataPath(u, base, prefixes) {
+  const m = /^(?:https?:\/\/[^/?#]*)?(\/[^?#]*)/i.exec(u); if (!m) return false;
+  const raw = m[1];
+  if (/\/\/|\\|%2f|%5c|%2e|%25|%00/i.test(raw)) return false; // %25: no double-encoded tricks
+  let dec; try { dec = decodeURIComponent(raw); } catch (e) { return false; }
+  if (/(^|\/)\.{1,2}(\/|$)/.test(dec) || /\/\/|\\|[\x00-\x1f\x7f]/.test(dec)) return false;
+  let x; try { x = new URL(u, base); } catch (e) { return false; }
+  let got; try { got = decodeURIComponent(x.pathname); } catch (e) { return false; }
+  return got === dec && x.origin === new URL(base).origin && prefixes.some(p => x.pathname.startsWith(p));
 }
 const hostText = (v, max) => typeof v === 'string' && v.length >= 1 && v.length <= max && !/[\x00-\x1f\x7f]/.test(v);
 // A link template: a path of this server; placeholders {sample}, {locus}, {ref} only as whole values
@@ -32,7 +51,7 @@ function parseHostConfig(text, base) {
   let o = null;
   try { if (typeof text === 'string' && text.length <= 65536) o = JSON.parse(text); } catch (e) { o = null; }
   if (!o || typeof o !== 'object' || Array.isArray(o) || !ownPath('/', base)) return null;
-  const cfg = { presets: Object.create(null), geneBase: '', catalogUrl: '', linkTemplate: '', loginUrl: ownPath('/login', base) }, dropped = [];
+  const cfg = lockedHost(base), dropped = [];
   for (const k of Object.keys(o)) {
     const v = o[k];
     if (!HOST_KEYS.includes(k)) { dropped.push(String(k).slice(0, 40)); continue; }
@@ -46,10 +65,20 @@ function parseHostConfig(text, base) {
         cfg.presets[r.id] = { label: r.label, fa: ownPath(r.fa, base), fai: r.fai === undefined ? null : ownPath(r.fai, base), gzi: r.gzi === undefined ? null : ownPath(r.gzi, base) };
       });
     } else if (k === 'updateCheck') { if (v !== false) dropped.push(k); }
+    else if (k === 'dataPaths') {
+      // prefixes like '/d/': one '/' at each end, plain path characters, no '.' segments
+      const okP = x => typeof x === 'string' && x.length <= 100 && /^\/(?:[A-Za-z0-9_~-][A-Za-z0-9._~-]*\/)+$/.test(x) && !/(^|\/)\.{1,2}\//.test(x);
+      if (Array.isArray(v) && v.length >= 1 && v.length <= 20 && v.every(okP)) cfg.dataPaths = v.slice(); else dropped.push(k);
+    }
     else if (k === 'linkTemplate') { if (okLinkTemplate(v, base)) cfg.linkTemplate = v; else dropped.push(k); }
     else { const u = typeof v === 'string' && v.length <= 500 ? ownPath(v, base) : null; if (!u) { dropped.push(k); continue; } cfg[k] = k === 'geneBase' && !u.endsWith('/') ? u + '/' : u; }
   }
   return { cfg, dropped };
+}
+// The settings of a server page before its block's fields are read; also the whole of them when the
+// block is broken (locked mode: nothing outside this server, no Link, no Catalog).
+function lockedHost(base) {
+  return { presets: Object.create(null), geneBase: '', catalogUrl: '', linkTemplate: '', loginUrl: ownPath('/login', base) || '', dataPaths: HOST_DATA_PATHS.slice() };
 }
 // The server's link from its template: {sample} repeats its parameter once per sample, {locus} and
 // {ref} fill theirs; a placeholder with no value drops its parameter.
@@ -74,11 +103,10 @@ function sampleIdOf(url, base) {
 const HOST_READ = (() => {
   const el = typeof document !== 'undefined' && document.getElementById('lgv-host');
   if (!el) return null;
-  if (el.tagName !== 'SCRIPT' || el.type !== 'application/json') return { cfg: null, bad: true };
-  const r = parseHostConfig(el.textContent, location.href);
-  return r || { cfg: null, bad: true };
+  const r = el.tagName === 'SCRIPT' && el.type === 'application/json' ? parseHostConfig(el.textContent, location.href) : null;
+  return r || { cfg: Object.assign(lockedHost(location.href), { locked: true }), dropped: [], bad: true }; // fails closed
 })();
-const HOST = HOST_READ && HOST_READ.cfg; // null: normal mode
+const HOST = HOST_READ && HOST_READ.cfg; // null: normal mode (no block at all)
 
 // ======================= Display profile =======================
 const DEFAULT_PROFILE = {
@@ -2458,6 +2486,8 @@ const REF_PRESETS = HOST ? HOST.presets : {
   hg19: { label: 'GRCh37 / hg19', fa: 'https://igv-genepattern-org.s3.amazonaws.com/genomes/seq/hg19/hg19.fasta' },
   chm13: { label: 'T2T-CHM13 v2.0', fa: 'https://s3.amazonaws.com/igv.org.genomes/chm13v2.0/chm13v2.0.fa' },
 };
+// a preset by name: own entries only (a name like 'constructor' is not a preset)
+const presetOf = k => typeof k === 'string' && Object.prototype.hasOwnProperty.call(REF_PRESETS, k) ? REF_PRESETS[k] : null;
 // the first reference a server offers stands in for GRCh38 as the default at start
 const DEFAULT_REF = HOST ? Object.keys(HOST.presets)[0] || '' : 'hg38';
 // sources of a preset: its own .fai / .gzi when it names them, else next to the FASTA
@@ -2523,13 +2553,15 @@ async function openReference(ref, opts) {
 // picker opening in its folder. Kept apart from the display profile, so it is not copied with it.
 const LASTREF_KEY = 'lgv.lastRef';
 const SECRET_Q = /[?&](x-amz-[a-z-]+|signature|sig|token|access_token|api_?key|key|auth|expires|se|sp|sv)=/i;
-function getLastRef() { try { const v = JSON.parse(localStorage.getItem(LASTREF_KEY) || 'null'); return v && typeof v === 'object' && typeof v.kind === 'string' ? v : null; } catch (e) { return null; } }
+// server mode keeps nothing: its links carry tokens in the path (/d/<token>/…), and its references are few
+function getLastRef() { if (HOST) return null; try { const v = JSON.parse(localStorage.getItem(LASTREF_KEY) || 'null'); return v && typeof v === 'object' && typeof v.kind === 'string' ? v : null; } catch (e) { return null; } }
 function rememberRef(ref) {
+  if (HOST) return;
   let v = null;
   if (ref.fa instanceof UrlSource) {
     const u = ref.fa.url, pre = Object.keys(REF_PRESETS).find(k => REF_PRESETS[k].fa === u);
     if (pre) v = { kind: 'preset', key: pre };
-    else if (okLink(u) && !SECRET_Q.test(u) && !Object.keys(ref.fa.headers || {}).length) v = { kind: 'url', url: u };
+    else if (okLink(u) && !SECRET_Q.test(u) && !Object.keys(ref.fa.headers || {}).length && !(isPageOrigin(u) && HOST_DATA_PATHS.some(p => new URL(u).pathname.startsWith(p)))) v = { kind: 'url', url: u }; // an LGV server's data path holds a token
   } else if (ref.fa && ref.fa.blob) v = { kind: 'file', name: String(ref.fa.name).slice(0, 300) };
   try { if (v) localStorage.setItem(LASTREF_KEY, JSON.stringify(v)); else localStorage.removeItem(LASTREF_KEY); } catch (e) { /* storage unavailable */ }
 }
@@ -2546,7 +2578,7 @@ function updateRefInfo() {
   if (v && v.kind === 'file') { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t('start.lastFileBtn') + ': ' + v.name; b.onclick = reopenRefFile; el.append(' ', b); }
 }
 $('pickRef').onchange = e => { const r = pickRefFiles(e.target.files); e.target.value = ''; if (!r) { toast(t('ref.failed', { msg: t('err.faEmpty') })); return; } openReference(r); };
-$('refPreset').onchange = e => { const p = REF_PRESETS[e.target.value]; if (p) $('refUrl').value = p.fa; };
+$('refPreset').onchange = e => { const p = presetOf(e.target.value); if (p) $('refUrl').value = p.fa; };
 $('loadRef').onclick = () => {
   let u = $('refUrl').value.trim(); if (!u) return;
   const pre = Object.values(REF_PRESETS).find(p => p.fa === u);
@@ -3212,10 +3244,10 @@ async function startup() {
       return;
     }
     if (v && v.kind === 'url' && okLink(v.url)) pr = { fa: v.url, label: urlPath(v.url).split('/').pop() || v.url };
-    else what = v && v.kind === 'preset' && REF_PRESETS[v.key] ? v.key : DEFAULT_REF;
+    else what = v && v.kind === 'preset' && presetOf(v.key) ? v.key : DEFAULT_REF;
   }
   if (what === 'demo') { openDemo(); return; }
-  pr = pr || REF_PRESETS[what]; if (!pr) return;
+  pr = pr || presetOf(what); if (!pr) return;
   $('refUrl').value = pr.fa;
   const ok = await openReference(refSources(pr), { quiet: true, noGoto: true, ifIdle: true });
   if (ok === 'busy') return; // the user opened something first
@@ -3246,6 +3278,7 @@ const webLink = u => { try { const x = new URL(u); return x.protocol === 'https:
 // → the link to read (a path made absolute), or null when it may not be read
 function linkUrl(u) {
   if (typeof u !== 'string') return null;
+  if (HOST && !onDataPath(u, location.href, HOST.dataPaths)) return null; // server mode: the server's data paths only
   if (u.startsWith('/')) { const x = ownPath(u, location.href); return x && webLink(x) ? x : null; }
   if (HOST) return isPageOrigin(u) && webLink(u) ? new URL(u).href : null;
   return webLink(u) ? u : null;
@@ -3258,9 +3291,9 @@ function launchParams() {
   const get = k => [...q.getAll(k), ...h.getAll(k)].map(v => v.trim()).filter(Boolean);
   const L = { ref: get('ref')[0] || '', files: get('file').slice(0, 50), index: get('index').slice(0, 50), locus: get('locus').join(' ').slice(0, 2000) };
   if (!L.ref && !L.files.length && !L.locus) return null;
-  const bad = [...L.files, ...L.index, ...(REF_PRESETS[L.ref] || L.ref === 'demo' || !L.ref ? [] : [L.ref])].filter(u => !okLink(u));
+  const bad = [...L.files, ...L.index, ...(presetOf(L.ref) || L.ref === 'demo' || !L.ref ? [] : [L.ref])].filter(u => !okLink(u));
   L.files = L.files.map(linkUrl).filter(Boolean); L.index = L.index.map(linkUrl).filter(Boolean);
-  if (L.ref && !REF_PRESETS[L.ref] && L.ref !== 'demo') L.ref = linkUrl(L.ref) || '';
+  if (L.ref && !presetOf(L.ref) && L.ref !== 'demo') L.ref = linkUrl(L.ref) || '';
   if (bad.length) L.bad = bad;
   return L;
 }
@@ -3269,8 +3302,8 @@ async function openLaunch(L) {
   if (L.ref === 'demo') { await openDemo(); }
   else {
     // server mode, no ref given: the last server reference opened here, else the server's first
-    const last = HOST && !L.ref && getLastRef(), dflt = HOST ? (last && last.kind === 'preset' && REF_PRESETS[last.key] ? last.key : DEFAULT_REF) : P.startReference;
-    const pr = REF_PRESETS[L.ref || dflt] || (L.ref && okLink(L.ref) ? { fa: L.ref, label: urlPath(L.ref).split('/').pop() } : null);
+    const dflt = HOST ? DEFAULT_REF : P.startReference;
+    const pr = presetOf(L.ref || dflt) || (L.ref && okLink(L.ref) ? { fa: L.ref, label: urlPath(L.ref).split('/').pop() } : null);
     if (pr) {
       $('refUrl').value = pr.fa;
       const ok = await openReference(refSources(pr), { quiet: true, noGoto: true });
@@ -3426,7 +3459,7 @@ function showAbout() {
 $('aboutBtn').onclick = () => { if ($('aboutPanel').hidden) showAbout(); else $('aboutPanel').hidden = true; };
 // ---- Server mode: the page's controls, the block's notice, the end of a session ----
 function hostNotice() {
-  if (HOST_READ.bad) { diag('host', 'lgv-host block not valid: normal mode'); return; } // the message: after the start
+  if (HOST_READ.bad) { diag('host', 'lgv-host block not valid: locked to this server'); return; } // the message: after the start
   diag('host', 'server mode: ' + Object.keys(HOST.presets).length + ' reference(s)');
   for (const f of HOST_READ.dropped) diag('host', 'lgv-host field dropped: ' + f);
 }
@@ -3449,6 +3482,8 @@ function sessionExpired() {
     sessionShown = Date.now(); diag('session', '401 from this server: sign-in needed');
     let next = location.pathname;
     try { if (HOST.linkTemplate) { const u = new URL(serverLink().url); next = u.pathname + u.search; } } catch (e) { /* the page's path */ }
+    if (!/^\/(?![/\\])/.test(next) || next.includes('\\')) next = '/'; // one '/' then a path: never '//host'
+    if (!HOST.loginUrl) { setTimeout(() => toast(t('session.expired'), true)); return true; }
     const href = HOST.loginUrl + (HOST.loginUrl.includes('?') ? '&' : '?') + 'next=' + encodeURIComponent(next);
     setTimeout(() => { // after the message of the place that met the error (and the graphics warning at start)
       const el = $('toast');

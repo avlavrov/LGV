@@ -113,8 +113,9 @@ Every reader of file data outside CRAM was reviewed line by line and fuzzed the 
 ## Opening from a link
 
 `LGV.html#ref=…&file=…&index=…&locus=…` opens data named in the address. Only https links (and http on
-this computer) and paths on the page's own server (`/d/…`, resolved against the page; `//host`,
-backslashes, spaces and other schemes are refused) are read, at most 50 files; access tokens are never taken from or put into a link;
+this computer) and paths starting with `/` on the page's own server (any path of it in the normal
+mode, e.g. `/data/x.bam`; resolved against the page; `//host`, backslashes, spaces and other schemes
+are refused; in server mode only the server's data paths, see below) are read, at most 50 files; access tokens are never taken from or put into a link;
 LGV still sends nothing anywhere — the links are only read. The "Link" button builds such a link from
 what was opened by link; files from the computer are left out.
 
@@ -131,13 +132,22 @@ hashes of the page's scripts), placed before LGV's scripts. Rules:
   browser enforces the same rule on its side ('same-origin' never sends cookies to another origin).
   The audit allows `same-origin` in this one place only and forbids `include`.
 - **The block is checked field by field**: a JSON object of at most 64 KB; known keys only
-  (`references`, `geneBase`, `catalogUrl`, `linkTemplate`, `loginUrl`, `updateCheck: false`); every
-  address must be a path starting with one `/` that resolves to the page's own origin; reference ids
+  (`references`, `geneBase`, `catalogUrl`, `linkTemplate`, `loginUrl`, `updateCheck: false`,
+  `dataPaths`); every address must be a path starting with one `/` that resolves to the page's own
+  origin and never to a path starting with `//`; reference ids
   `[A-Za-z0-9._-]`, at most 50 references, labels without control characters; the link template may
   hold `{sample}`, `{locus}` and `{ref}` only as whole values of query parameters. A bad field is
-  dropped and named (only its name) in the diagnostic log; a block that is not a JSON object, or a
-  page not served over http/https, leaves LGV in its normal mode with a message. Values from the block
-  are shown as text (`textContent`, `esc()`).
+  dropped and named (only its name) in the diagnostic log. A block that is present but broken (not a
+  JSON object, over 64 KB, the wrong element, or a page not served over http/https) **fails closed**:
+  LGV runs locked — the default data paths of this server only, no public presets, no gene tracks,
+  no update check, no Link or Catalog — and says so. Only a page with no block at all is the normal
+  LGV. Values from the block are shown as text (`textContent`, `esc()`).
+- **Data paths only.** In server mode a link given at launch or typed is read only when it lies under
+  one of the block's `dataPaths` (default `/d/` and `/ref/`), checked on the path as written: no `.`
+  or `..` segment, no `//`, no backslash, no encoded `/`, `\`, `.` or `%`, and the path decoded once
+  must equal the path the browser requests. So a crafted link cannot make LGV send a request with the
+  session cookie to another endpoint of the server (`/logout`, `/admin/…`). The server's references
+  and gene files (named by the block itself) are read as given.
 - **No request outside the origin.** With the block, the public reference presets are replaced by the
   server's, gene tracks come from `geneBase` (or are off), the update check and the links to LGV's
   site are off, and links typed or given at launch are read only when they are on the page's origin.
@@ -145,8 +155,20 @@ hashes of the page's scripts), placed before LGV's scripts. Rules:
 - **No tokens in links.** In server mode Link builds the server's link from its template with sample
   ids taken from data paths `/d/<token>/<sampleId>/<file>` — the token is never copied — and the
   loci. A 401 from the page's own server shows "Session expired — sign in again" with a link to the
-  server's sign-in page whose `next` is that same token-free link (or the page's path); nothing is
-  retried.
+  server's sign-in page whose `next` is that same token-free link (or the page's path) and always
+  starts with one `/` and a path character; nothing is retried.
+- **Nothing kept.** In server mode LGV stores no last reference (`lgv.lastRef`): data paths carry
+  tokens. In the normal mode a link on the page's own origin under `/d/` or `/ref/` is not stored
+  either.
+- **What the server must do** (LGV relies on it):
+  - put the block before LGV's scripts and escape `<` in its JSON as `\u003c`, so it cannot end the
+    `<script>` element;
+  - answer data and reference requests without a valid session with **401**, never a redirect to the
+    sign-in page (a redirect would be read as file data);
+  - never change state on GET (sign-out, deletions, settings: POST with a CSRF check) — LGV's reads are
+    GETs that carry the session cookie;
+  - check `next` after sign-in: one `/` followed by a path character, no `//`, no `\`, no scheme;
+  - send its own CSP header (`connect-src 'self'`) as the second barrier.
 - **Tests**: `tools/test-fuzz.js` fuzzes the block parser, own paths, the link template and the launch
   parameters (every kept address must stay on the origin); `tools/test-core.js` checks the cookie
   rule; `tools/test-server-mode.py` runs LGV against `tools/test-server.js` in headless Chromium and

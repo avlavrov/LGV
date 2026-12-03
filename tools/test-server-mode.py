@@ -108,12 +108,22 @@ try:
         ok(not out and pg.evaluate('S.tracks.length') == 0, 'server mode: a link to another origin is refused, not requested')
         pg.context.close()
 
-        # 5. a broken block: normal mode and a message
+        # 5. a broken block fails closed: locked to this server's data paths, no Link, a message
         pg, reqs, errs = new_page()
-        pg.goto(BASE + '/bad/#ref=demo')
-        pg.wait_for_timeout(2000)
+        pg.goto(BASE + '/bad/#ref=/ref/demo/demo.fa&file=/d/tok123/S1/demo.bam&locus=demo:11900-12100')
+        wait_tracks(pg); pg.wait_for_timeout(4000)
         msg = pg.evaluate("document.getElementById('toast').textContent")
-        ok(pg.evaluate('HOST === null') and 'not valid' in msg and pg.evaluate("document.getElementById('catalogBtn').hidden"), 'a broken lgv-host block: normal mode and a message: ' + msg.strip()[:70])
+        out = outside(reqs, BASE)
+        ok(pg.evaluate('HOST !== null && HOST.locked === true') and 'not valid' in msg and pg.evaluate("document.getElementById('catalogBtn').hidden")
+           and pg.evaluate("document.getElementById('copyLink').hidden") and pg.evaluate('S.tracks.length') == 1 and not out
+           and pg.evaluate("document.getElementById('refPreset').options.length") == 1,
+           'a broken lgv-host block fails closed: this server\'s data only (BAM opened), no public presets, no request outside, Link hidden, message: ' + msg.strip()[:60])
+        pg.context.close()
+        # 5b. server mode: nothing is kept in localStorage (data paths carry tokens)
+        pg, reqs, errs = new_page()
+        pg.goto(BASE + '/viewer/#ref=/ref/demo/demo.fa&file=/d/tok123/S1/demo.bam&locus=demo:11900-12100')
+        wait_tracks(pg); pg.wait_for_timeout(1000)
+        ok(pg.evaluate("localStorage.getItem('lgv.lastRef')") is None, 'server mode: no last reference stored')
         pg.context.close()
 
         # 6. no block: as before (public GRCh38 preset at start, update check); relative paths work;

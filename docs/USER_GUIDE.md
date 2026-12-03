@@ -566,10 +566,10 @@ after they sign in. Such a page is the same LGV; the server only adds its settin
 then works in server mode:
 
 - **References**: the server's own genomes replace the public ones, in Open → Reference and at
-  start (View → At start open offers the last one opened, the demo or nothing; before any was
-  opened, the server's first genome opens).
-- **Files** come from the server only (paths like `/d/…/sample.bam`); links to other servers are
-  not opened. The browser's sign-in to the server (a cookie) goes with these requests and nowhere
+  start (View → At start open: the server's first genome, the demo or nothing). Nothing about what
+  you opened is kept in the browser.
+- **Files** come from the server's data folders only (paths like `/d/…/sample.bam`, `/ref/…`); links
+  to other servers or to other pages of the server are not opened. The browser's sign-in to the server (a cookie) goes with these requests and nowhere
   else.
 - **Catalog**: a button in the top bar opens the server's list of samples.
 - **Link** copies the server's own link to the view, such as `/open?sample=P-0412&locus=chr7:117559500-117560000`:
@@ -581,5 +581,6 @@ then works in server mode:
 - **Gene tracks** come from the server; there is no update check and no link to LGV's site (the
   server's administrator updates LGV).
 - LGV makes no request outside the server. If the server's settings in the page are damaged, LGV
-  says so and works as usual.
+  says so and opens only the server's data files, without Link, Catalog and gene tracks (tell the
+  server's administrator).
 

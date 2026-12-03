@@ -18,7 +18,7 @@ const PORT = +process.argv[2] || 8765;
 const COOKIE = 'lgv_session=s3cr3t';
 const HOST_BLOCK = JSON.stringify({
   references: [{ id: 'demo38', label: 'Demo reference', fa: '/ref/demo/demo.fa', fai: '/ref/demo/demo.fa.fai' }],
-  geneBase: '/genes/', catalogUrl: '/catalog', linkTemplate: '/open?sample={sample}&locus={locus}&ref={ref}', updateCheck: false,
+  dataPaths: ['/d/', '/ref/'], geneBase: '/genes/', catalogUrl: '/catalog', linkTemplate: '/open?sample={sample}&locus={locus}&ref={ref}', updateCheck: false,
 });
 const FILES = { 'demo.bam': 'demo/demo.bam', 'demo.bam.bai': 'demo/demo.bam.bai', 'demo.fa': 'demo/demo.fa', 'demo.fa.fai': 'demo/demo.fa.fai' };
 const log = [];

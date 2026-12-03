@@ -77,7 +77,9 @@ for (const f of ['src/core.js', 'src/compress.js', 'src/htscodecs.js', 'src/cram
     [core, /const own = isPageOrigin\(this\.url\);/, 'UrlSource decides cookies by isPageOrigin(this.url)'],
     [core, /function isPageOrigin\(u\) \{ if \(!PAGE_ORIGIN\) return false; try \{ return new URL\(u\)\.origin === PAGE_ORIGIN; \}/, 'isPageOrigin compares the exact origin'],
     [core, /let PAGE_ORIGIN = typeof location !== 'undefined' && \/\^https\?:\$\/\.test\(location\.protocol\) \? location\.origin : '';/, 'PAGE_ORIGIN only for http/https pages'],
-    [app, /return x\.origin === b\.origin \? x\.href : null;/, 'ownPath keeps only paths on the page\'s origin'],
+    [app, /return x\.origin === b\.origin && !\/\^\\\/\\\/\|\\\\\/\.test\(x\.pathname\) \? x\.href : null;/, 'ownPath keeps only paths on the page\'s origin, never one that becomes //host'],
+    [app, /if \(HOST && !onDataPath\(u, location\.href, HOST\.dataPaths\)\) return null;/, 'server mode reads only the server\'s data paths'],
+    [app, /return r \|\| \{ cfg: Object\.assign\(lockedHost\(location\.href\), \{ locked: true \}\)/, 'a broken lgv-host block fails closed (locked mode)'],
   ];
   const miss = need.filter(([src, re]) => !re.test(src)).map(x => x[2]);
   if (miss.length) { fails++; console.log('FAIL server-mode checks changed: ' + miss.join('; ')); } else console.log('OK   server mode: cookies only to the page\'s own origin; host paths same-origin only');

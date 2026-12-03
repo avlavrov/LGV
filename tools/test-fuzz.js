@@ -289,9 +289,10 @@ async function readAllWays(bam, bai) {
     const BASE = 'https://lgv.lab.local/viewer/', ORIGIN = 'https://lgv.lab.local';
     const sx = { URL, URLSearchParams, HOST: null, REF_PRESETS: { hg38: { fa: 'https://x/hg38.fa' } }, location: { href: BASE, origin: ORIGIN, search: '', hash: '' },
       isPageOrigin: u => { try { return new URL(u).origin === ORIGIN; } catch (e) { return false; } } };
+    sx.presetOf = k => typeof k === 'string' && Object.prototype.hasOwnProperty.call(sx.REF_PRESETS, k) ? sx.REF_PRESETS[k] : null;
     vm.createContext(sx);
     vm.runInContext(grab('const HOST_KEYS', '// ======================= end of server mode parsing') + grab('const webLink = ', 'async function openLaunch') +
-      ';this.parseHostConfig = parseHostConfig; this.ownPath = ownPath; this.fillLinkTemplate = fillLinkTemplate; this.sampleIdOf = sampleIdOf; this.okLinkTemplate = okLinkTemplate;', sx);
+      ';this.parseHostConfig = parseHostConfig; this.onDataPath = onDataPath; this.lockedHost = lockedHost; this.ownPath = ownPath; this.fillLinkTemplate = fillLinkTemplate; this.sampleIdOf = sampleIdOf; this.okLinkTemplate = okLinkTemplate;', sx);
     const same = u => { try { return new URL(u).origin === ORIGIN; } catch (e) { return false; } };
     const PIECES = ['/', '//', '\\', '/\\', 'evil.com', '@evil.com', ':', '..', '/..', '%2F', '%2f%2f', '%5C', '\t', '\n', ' ', '\u0000', '∕', '／', 'javascript:alert(1)', 'data:text/html,x', 'http://evil.com', 'https://evil.com', 'https://lgv.lab.local', 'https://lgv.lab.local.evil.com', '?', '#', '&', '=', 'd', 'tok', 'S1', 'x.bam', '.bai', '{sample}', '{locus}', '{ref}', '{', '}', '%7B', 'file:', 'blob:', '"', '<', "'"];
     const junk = n => { let s = ''; for (let i = 0; i < n; i++) s += PIECES[rnd(PIECES.length)]; return s; };
@@ -303,7 +304,7 @@ async function readAllWays(bam, bai) {
     ok(!bad.length && good, `own paths ('/d/…'): ${ROUNDS * 10 + 7} odd inputs, every path kept is on the page's origin; //host, \\host, schemes and pages from disk refused` + (bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''));
     // launch parameters, normal and server mode
     const badL = []; let thrown = 0;
-    for (const host of [null, { presets: Object.create(null) }]) {
+    for (const host of [null, { presets: Object.create(null), dataPaths: ['/d/', '/ref/'] }]) {
       sx.HOST = host; sx.REF_PRESETS = host ? host.presets : { hg38: { fa: 'https://x/hg38.fa' } };
       for (let i = 0; i < ROUNDS * 5; i++) {
         const parts = []; for (let k = 0, n = 1 + rnd(5); k < n; k++) parts.push(['file', 'index', 'ref', 'locus', 'x'][rnd(5)] + '=' + (rnd(3) ? encodeURIComponent(junk(1 + rnd(5))) : junk(1 + rnd(5))));
@@ -311,15 +312,22 @@ async function readAllWays(bam, bai) {
         let L; try { L = vm.runInContext('launchParams()', sx); } catch (e) { thrown++; continue; }
         if (!L) continue;
         const keep = [...L.files, ...L.index, ...(L.ref && !sx.REF_PRESETS[L.ref] && L.ref !== 'demo' ? [L.ref] : [])];
-        for (const u of keep) { let x = null; try { x = new URL(u); } catch (e) { /* bad */ } if (!x || (host ? x.origin !== ORIGIN : !(x.protocol === 'https:' || (x.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(x.hostname))))) badL.push((host ? 'server ' : 'normal ') + u); }
+        for (const u of keep) { let x = null; try { x = new URL(u); } catch (e) { /* bad */ } if (!x || (host ? x.origin !== ORIGIN || !/^\/(d|ref)\//.test(x.pathname) || /\/\.\.?(\/|$)|\/\//.test(x.pathname) : !(x.protocol === 'https:' || (x.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(x.hostname))))) badL.push((host ? 'server ' : 'normal ') + u); }
       }
     }
-    sx.HOST = { presets: Object.create(null) }; sx.location.search = ''; sx.location.hash = '#file=/d/tok/S1/x.bam&file=https://evil.com/y.bam&locus=chr1:1000';
+    sx.HOST = { presets: Object.create(null), dataPaths: ['/d/', '/ref/'] }; sx.location.search = ''; sx.location.hash = '#file=/d/tok/S1/x.bam&file=https://evil.com/y.bam&locus=chr1:1000';
     const Ls = vm.runInContext('launchParams()', sx);
     sx.HOST = null; sx.REF_PRESETS = { hg38: {} }; sx.location.hash = '#ref=hg38&file=/d/tok/S1/x.bam&file=https://other.org/y.bam';
     const Ln = vm.runInContext('launchParams()', sx);
     const exp = Ls && Ls.files.join() === ORIGIN + '/d/tok/S1/x.bam' && Ls.bad.length === 1 && Ln && Ln.files.join() === ORIGIN + '/d/tok/S1/x.bam,https://other.org/y.bam' && !Ln.bad;
-    ok(!badL.length && !thrown && exp, `launch parameters: ${ROUNDS * 10} odd addresses (normal and server mode), every link kept is https or this page's server (server mode: only it); '/d/…' made absolute` + (badL.length || thrown ? `: thrown ${thrown}; ` + badL.slice(0, 3).join('; ') : ''));
+    // server mode: only the data prefixes, whatever the spelling (review S0.1, L1)
+    const crafted = ['/d/%2e%2e/%2e%2e/logout.bam', '/d/../logout.bam', '/d/./x/../../admin.bam', '/admin/delete-user.bed', '/logout.bam', '/d%2f..%2flogout.bam', '/d/x%2Fy.bam', '/d/x%5c..%5cy.bam', '/d//evil.com/x.bam', '/D/t/S1/x.bam', '/dd/t/S1/x.bam', '/.//d/x.bam', ORIGIN + '/admin/x.bam', ORIGIN + '/d/%2e%2e/logout.bam', '/d/t/%252e%252e/x.bam'];
+    sx.HOST = { presets: Object.create(null), dataPaths: ['/d/', '/ref/'] };
+    const leak = crafted.filter(u => vm.runInContext('linkUrl(' + JSON.stringify(u) + ')', sx) !== null);
+    const keepOk = ['/d/tok/S1/x.bam', '/ref/grch38/genome.fa', ORIGIN + '/d/tok/P%2D0412/x.cram'].every(u => vm.runInContext('linkUrl(' + JSON.stringify(u) + ')', sx));
+    sx.HOST = null; sx.REF_PRESETS = { hg38: {} };
+    const ctorRef = (() => { sx.location.hash = '#ref=constructor&file=/d/t/S/x.bam'; const L = vm.runInContext('launchParams()', sx); return L && L.ref === '' && L.bad.length === 1; })();
+    ok(!badL.length && !thrown && exp && !leak.length && keepOk && ctorRef, `launch parameters: ${ROUNDS * 10} odd addresses (normal and server mode), every link kept is https or this page's server (server mode: only under its data paths; ${crafted.length} crafted paths refused: '..', encoded '/', '.', '\\', '//'); '/d/…' made absolute; ref=constructor is not a preset` + (badL.length || thrown || leak.length || !keepOk || !ctorRef ? `: thrown ${thrown}; keep ${keepOk}; ctor ${ctorRef}; ` + badL.slice(0, 3).join('; ') + ' leak ' + leak.join(' ') : ''));
     // the lgv-host block
     const valid = { references: [{ id: 'grch38', label: 'GRCh38', fa: '/ref/grch38/genome.fa', fai: '/ref/grch38/genome.fa.fai' }], geneBase: '/genes', catalogUrl: '/catalog', linkTemplate: '/open?sample={sample}&locus={locus}&ref={ref}', updateCheck: false };
     const v = sx.parseHostConfig(JSON.stringify(valid), BASE);
@@ -338,6 +346,9 @@ async function readAllWays(bam, bai) {
       ['template with an unknown placeholder', JSON.stringify({ linkTemplate: '/open?s={token}' }), ['linkTemplate']],
       ['updateCheck true', JSON.stringify({ updateCheck: true }), ['updateCheck']],
       ['wrong types', JSON.stringify({ references: {}, geneBase: 1, catalogUrl: ['/c'], linkTemplate: null }), ['references', 'geneBase', 'catalogUrl', 'linkTemplate']],
+      ['bad data paths', JSON.stringify({ dataPaths: ['/d/', '/'] }), ['dataPaths']], ['data path with ..', JSON.stringify({ dataPaths: ['/d/../'] }), ['dataPaths']],
+      ['data path without the last /', JSON.stringify({ dataPaths: ['/d'] }), ['dataPaths']], ['data paths empty', JSON.stringify({ dataPaths: [] }), ['dataPaths']],
+      ['protocol-relative after resolving', JSON.stringify({ catalogUrl: '/.//evil.com/c', linkTemplate: '/.//evil.com/open?s={sample}' }), ['catalogUrl', 'linkTemplate']],
     ];
     const probs = [];
     for (const [name, text, want] of hostile) {
@@ -345,6 +356,9 @@ async function readAllWays(bam, bai) {
       if (want === null ? r !== null : !r || JSON.stringify(r.dropped) !== JSON.stringify(want)) probs.push(name + ': ' + JSON.stringify(r && r.dropped));
     }
     if (sx.parseHostConfig(JSON.stringify(valid), 'file:///home/a/LGV.html') !== null) probs.push('a page from disk took server mode');
+    { const d = sx.parseHostConfig(JSON.stringify({ dataPaths: ['/data/', '/refs/'] }), BASE), z = sx.parseHostConfig('{}', BASE), L0 = sx.lockedHost(BASE);
+      if (!d || d.cfg.dataPaths.join() !== '/data/,/refs/' || z.cfg.dataPaths.join() !== '/d/,/ref/') probs.push('data paths not read');
+      if (Object.keys(L0.presets).length || L0.geneBase || L0.linkTemplate || L0.catalogUrl || L0.dataPaths.join() !== '/d/,/ref/') probs.push('locked settings allow more than the data paths'); }
     // random damage of a valid block: never an exception, every kept path on the origin
     const vt = JSON.stringify(valid); let fine = 0, nulls = 0;
     for (let i = 0; i < ROUNDS * 10; i++) {
@@ -354,7 +368,7 @@ async function readAllWays(bam, bai) {
       if (!r) { nulls++; continue; }
       fine++;
       const c = r.cfg, urls = [c.geneBase, c.catalogUrl, c.loginUrl, ...Object.values(c.presets).flatMap(p => [p.fa, p.fai, p.gzi])].filter(Boolean);
-      for (const u of urls) if (!same(u)) probs.push('kept ' + u);
+      for (const u of urls) if (!same(u) || new URL(u).pathname.startsWith('//')) probs.push('kept ' + u);
       if (c.linkTemplate && !sx.okLinkTemplate(c.linkTemplate, BASE)) probs.push('kept template ' + c.linkTemplate);
       for (const id of Object.keys(c.presets)) if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(id)) probs.push('kept id ' + id);
       if (c.linkTemplate) { const out = sx.fillLinkTemplate(c.linkTemplate, BASE, { samples: [junk(3), 'S1'], locus: junk(4), ref: 'grch38' }); if (!same(out) || /[{}]/.test(new URL(out).pathname)) probs.push('link ' + out); }
