@@ -350,6 +350,7 @@ class CramFile {
     const cov = new SparseCoverage(beg, end);
     const depth = opts.depthOnly ? new DepthDiff(beg, end, opts.covBin) : null;
     const out = { reads: [], cov, total: 0, sampled: [] };
+    const pc = opts.countAt != null ? (out.counts = newPosCounts()) : null; // as in BamFile.fetch
     const dsm = ds ? new Downsampler(ds, opts.keep, out) : null;
     // the slices the index lists for this window, in file order, each once
     const seen = new Set(), list = [];
@@ -364,6 +365,7 @@ class CramFile {
         if (rec.end <= beg || rec.pos >= end) continue;
         if (rec.flag & 4) continue; // unmapped reads placed next to their mate are not drawn
         if (flt && !passFlags(rec.flag, rec.mapq, flt)) continue;
+        if (pc) { countAtRec(rec, opts.countAt, pc); out.total++; continue; }
         if (depth) depth.addRec(rec); else addCoverageRec(rec, cov);
         if (!ds || rec.pos >= beg) out.total++;
         // as in BamFile.fetch: no reads for wide windows or past opts.maxReads

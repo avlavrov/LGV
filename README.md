@@ -113,6 +113,7 @@ or fonts, and network access only for data the user points to.
 node tools/gen-demo.js                      # demo data in demo/
 node tools/test-core.js                     # core checks on the demo data
 node tools/test-cram.js                     # CRAM checks against the same data as BAM, with fuzzing
+node tools/test-covcount.js                 # base counts at a position (coverage card): BAM and CRAM against counting parsed reads
 node tools/test-fuzz.js                     # fuzzing of BGZF, BAM, BAI, FASTA/.fai/.gzi, locus field, profile, launch links, lgv-host block
 python3 tools/test-server-mode.py           # server mode end to end: tools/test-server.js + headless Chromium (Playwright)
 node tools/test-signal.js                   # TDF and bigWig on files from IGV, igvtools, UCSC tools, bigtools; fuzzing

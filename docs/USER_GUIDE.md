@@ -354,7 +354,8 @@ bar shows colored parts by base.
   are counted separately). **DEL**: reads with a deletion at this position. **INS**: reads with an
   insertion right after this base. The counts come from **all reads at that position**, read again
   from the file, so downsampling does not change them; the filters from **View** (duplicates, MAPQ,
-  secondary, QC-failed) do apply, as in the view. The counted column is outlined with a thin gray box.
+  secondary, QC-failed) do apply, as in the view. The counted column is outlined with a thin gray box. Reading
+  takes a moment at very high depth: about a second for 600,000 reads at one base.
 
   **mQV is not a common standard measure**, so here is exactly what it is: the mean of the
   base qualities (Phred QV, as stored in the file) of that base at this position, over the reads

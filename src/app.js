@@ -936,7 +936,7 @@ function pumpFetch(T) {
   const where = pn.view && S.contigs && S.contigs[pn.view.refId] ? S.contigs[pn.view.refId].name + ':' : '';
   q.busy = true;
   const t0 = performance.now();
-  fetchNow(T, ...job.args).then(r => { diag('load', `${T.name} ${where}${job.args[1]}-${job.args[2]} ${r.reads.length} reads ${Math.round(performance.now() - t0)} ms`); job.resolve(r); },
+  fetchNow(T, ...job.args).then(r => { diag('load', `${T.name} ${where}${job.args[1]}-${job.args[2]} ${r.counts ? 'base counts, ' + r.total : r.reads.length} reads ${Math.round(performance.now() - t0)} ms`); job.resolve(r); },
     e => { diag('load', `${T.name} failed after ${Math.round(performance.now() - t0)} ms: ${e && (e.code || e.message)}`); job.reject(e); })
     .finally(() => { q.busy = false; q.cur = null; pumpFetch(T); });
 }
@@ -995,7 +995,7 @@ async function fetchNow(T, br, ls, le, opts) {
       }
       const m = await callWorker(T.worker, { op: 'fetch', key: T.id, args: [br, ls, le, opts] });
       T.bam.maxSpan = Math.max(T.bam.maxSpan, m.maxSpan || 0);
-      return { reads: m.res.reads, total: m.res.total, sampled: m.res.sampled, cov: covFromWorker(m.res.cov), tooMany: !!m.res.tooMany };
+      return { reads: m.res.reads, total: m.res.total, sampled: m.res.sampled, cov: covFromWorker(m.res.cov), tooMany: !!m.res.tooMany, counts: m.res.counts };
     } catch (e) { if (e.code !== 'worker') throw e; T.worker = null; } // the worker died: read on the page
   }
   return T.bam.fetch(br, ls, le, opts);
@@ -2053,8 +2053,9 @@ function mateSampledOut(rec, T) {
 }
 function hideCard() { $('card').hidden = true; cardState = null; }
 // ---- Coverage at a position, as IGV shows it: counts of A, C, G, T, N by strand, deletions and
-// insertions. Counted from every read at that position (read again from the file, so downsampling
-// does not change the numbers); the load-time filters (duplicates, MAPQ ...) apply as in the view.
+// insertions. Counted from every read at that position, read again from the file (so downsampling
+// does not change the numbers) and counted where it is read, in the sample's worker: only the numbers
+// come to the page. The load-time filters (duplicates, MAPQ ...) apply as in the view.
 async function showCoverageCard(T, pos, gx, y) {
   const pn = CUR, refId = S.view.refId, br = T.map[refId], name = S.contigs[refId].name;
   if (br < 0 || pos < 0 || pos >= refLen()) return;
@@ -2069,21 +2070,13 @@ async function showCoverageCard(T, pos, gx, y) {
   c.hidden = false; placeCard(gx, y); draw();
   $('closeCard').onclick = () => { hideCard(); draw(); };
   let res;
-  try { res = await trackFetch(T, br, pos, pos + 1, { filters: P.filters, downsample: null }, {}); }
+  // counted where the file is read (a worker): only the numbers come back, never the reads
+  try { res = await trackFetch(T, br, pos, pos + 1, { filters: P.filters, downsample: null, countAt: pos }, {}); }
   catch (e) { if (cardState && cardState.cov === tok) c.querySelector('.ln:last-child').textContent = errText(e); return; }
   if (!cardState || cardState.cov !== tok) return; // closed or replaced meanwhile
   // per base: [forward, reverse, quality sum, quality count]
-  const N = { 65: [0, 0, 0, 0], 67: [0, 0, 0, 0], 71: [0, 0, 0, 0], 84: [0, 0, 0, 0], 78: [0, 0, 0, 0] }, del = [0, 0], ins = [0, 0];
-  for (const r of res.reads) {
-    const s = r.flag & 16 ? 1 : 0;
-    // an insertion right after this base
-    let rp = r.pos; for (const cg of r.cigar) { const op = cg & 15, n = cg >>> 4; if (op === 1 && rp === pos + 1) { ins[s]++; break; } if (op === 0 || op === 2 || op === 3 || op === 7 || op === 8) rp += n; if (rp > pos + 1) break; }
-    const at = queryAt(r, pos); if (!at) continue;
-    if (at.del) { del[s]++; continue; }
-    if (!r.lseq) continue;
-    let b = readBaseAt(r, at.qi); if (!N[b]) b = 78;
-    N[b][s]++; const q = r.qual[at.qi]; if (q !== 255) { N[b][2] += q; N[b][3]++; }
-  }
+  const pc = res.counts, del = pc.del, ins = pc.ins;
+  const N = { 65: pc.base[0], 67: pc.base[1], 71: pc.base[2], 84: pc.base[3], 78: pc.base[4] };
   const total = Object.values(N).reduce((a, v) => a + v[0] + v[1], 0);
   const pct = n => total ? Math.round(n / total * 100) + '%' : '0%';
   const L = [['kv', t('cov.total'), fmtInt(total)]];

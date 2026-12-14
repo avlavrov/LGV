@@ -380,7 +380,8 @@ class BamFile {
   // with the smallest hashes. Both mates of a pair have the same name, so where the two windows are
   // about as deep, a pair is kept or left out together (a random choice keeps the mate of a kept read
   // only by chance); the choice is also the same on every load. opts.keep: read names always kept
-  // (a mate being opened). Returns { reads, cov (6 counters per bp over [beg, end)), total, sampled: [[s, e]...] }.
+  // (a mate being opened). Returns { reads, cov (6 counters per bp over [beg, end)), total, sampled: [[s, e]...] };
+  // with opts.countAt (a position), { reads: [], counts (see newPosCounts), total } instead.
   async fetch(refId, beg, end, opts) {
     opts = opts || {};
     const flt = opts.filters || null;
@@ -390,8 +391,10 @@ class BamFile {
     // several times cheaper, and allele colors cannot be seen at that scale anyway
     const depth = opts.depthOnly ? new DepthDiff(beg, end, opts.covBin) : null;
     const out = { reads: [], cov, total: 0, sampled: [] };
+    // opts.countAt (a position): base counts there only (out.counts), no reads and no coverage
+    const pc = opts.countAt != null ? (out.counts = newPosCounts()) : null;
     const dsm = ds ? new Downsampler(ds, opts.keep, out) : null;
-    const visit = (buf, dv, p, pos) => {
+    const visit =(buf, dv, p, pos) => {
       const s = p + 4, flag = dv.getUint16(s + 14, true), mapq = buf[s + 9];
       if (flag & 4) return;
       const lrn = buf[s + 8], ncig = dv.getUint16(s + 12, true), cig = s + 32 + lrn;
@@ -400,6 +403,7 @@ class BamFile {
       if (refLen > this.maxSpan) this.maxSpan = refLen;
       if (pos + Math.max(refLen, 1) <= beg) return;
       if (flt && !passFlags(flag, mapq, flt)) return;
+      if (pc) { countAtBam(buf, dv, p, opts.countAt, pc); out.total++; return; }
       if (depth) depth.add(buf, dv, p); else addCoverage(buf, dv, p, cov);
       if (!ds || pos >= beg) out.total++;
       // wide windows (opts.depthOnly): coverage only, no reads (they are below a pixel there, and a
@@ -624,6 +628,53 @@ function addCoverage(buf, dv, p, cov) {
     else if (op === 3) r += n;
     else if (op === 1 || op === 4) q += n;
   }
+}
+
+// ---- Base counts at one position, for the coverage card (opts.countAt in fetch). Counted where the
+// file is read (in a worker, straight from the BAM bytes or from CRAM records), so only these few
+// numbers travel to the page, never the reads: at 600,000 reads deep that is ~1 s, not half a minute.
+// base: A C G T N, each [forward, reverse, quality sum, bases with a quality]; del and ins: [forward,
+// reverse]; ins counts reads with an insertion right after the position.
+function newPosCounts() { return { base: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], del: [0, 0], ins: [0, 0] }; }
+// One read: r0 its start, cigAt(i) its i-th CIGAR operation, nibAt(qi) / qualAt(qi) the 4-bit base code
+// and quality of query base qi (lseq 0: no sequence stored).
+function countAtRead(pc, pos, r0, ncig, cigAt, lseq, nibAt, qualAt, rev) {
+  let rp = r0;
+  for (let i = 0; i < ncig; i++) {
+    const c = cigAt(i), op = c & 15, n = c >>> 4;
+    if (op === 1 && rp === pos + 1) { pc.ins[rev]++; break; }
+    if (op === 0 || op === 2 || op === 3 || op === 7 || op === 8) rp += n;
+    if (rp > pos + 1) break;
+  }
+  if (pos < r0) return;
+  let r = r0, q = 0;
+  for (let i = 0; i < ncig; i++) {
+    const c = cigAt(i), op = c & 15, n = c >>> 4;
+    if (op === 0 || op === 7 || op === 8) {
+      if (pos < r + n) {
+        if (!lseq) return;
+        const qi = q + pos - r, b = pc.base[NIB_IDX[nibAt(qi)]], qv = qualAt(qi);
+        b[rev]++; if (qv !== 255) { b[2] += qv; b[3]++; }
+        return;
+      }
+      r += n; q += n;
+    } else if (op === 2) { if (pos < r + n) { pc.del[rev]++; return; } r += n; }
+    else if (op === 3) { if (pos < r + n) return; r += n; }
+    else if (op === 1 || op === 4) q += n;
+  }
+}
+// From a BAM record in its buffer, without building an object.
+function countAtBam(buf, dv, p, pos, pc) {
+  const s = p + 4, lrn = buf[s + 8], ncig = dv.getUint16(s + 12, true), lseq = dv.getInt32(s + 16, true);
+  const cig = s + 32 + lrn, seq = cig + 4 * ncig, qual = seq + ((lseq + 1) >> 1);
+  countAtRead(pc, pos, dv.getInt32(s + 4, true), ncig, i => dv.getUint32(cig + 4 * i, true), lseq,
+    qi => qi & 1 ? buf[seq + (qi >> 1)] & 15 : buf[seq + (qi >> 1)] >> 4, qi => buf[qual + qi], dv.getUint16(s + 14, true) & 16 ? 1 : 0);
+}
+// From a parsed record (CRAM).
+function countAtRec(rec, pos, pc) {
+  const cg = rec.cigar, sq = rec.seq, ql = rec.qual;
+  countAtRead(pc, pos, rec.pos, cg.length, i => cg[i], rec.lseq,
+    qi => qi & 1 ? sq[qi >> 1] & 15 : sq[qi >> 1] >> 4, qi => ql ? ql[qi] : 255, rec.flag & 16 ? 1 : 0);
 }
 
 // Depth as a difference array: +1 where an aligned block starts, -1 where it ends; summed at the end
@@ -1341,10 +1392,10 @@ if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && s
         const bam = files.get(key), r = await bam.fetch(...e.data.args);
         const blocks = [...r.cov.blocks], sm = r.cov._sum, sum = sm ? { bin: sm.bin, max5: sm.max5 } : null;
         const cov = { start: r.cov.start, end: r.cov.end, depthOnly: !!r.cov.depthOnly, blocks, sum };
-        self.postMessage({ id, ok: true, res: { reads: r.reads, total: r.total, sampled: r.sampled, cov, tooMany: !!r.tooMany }, maxSpan: bam.maxSpan }, blocks.map(b => b[1].buffer).concat(sum ? [sum.max5.buffer] : []));
+        self.postMessage({ id, ok: true, res: { reads: r.reads, total: r.total, sampled: r.sampled, cov, tooMany: !!r.tooMany, counts: r.counts }, maxSpan: bam.maxSpan }, blocks.map(b => b[1].buffer).concat(sum ? [sum.max5.buffer] : []));
       }
     } catch (err) { self.postMessage({ id, ok: false, err: { code: err.code || '', vars: err.vars || {}, message: String(err.message || err) } }); }
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { nameHash, Downsampler, isBgzfHeader, BAM_LIMITS, bamRecordOk, addCoverage, CGV_ERR_EN, inflateRaw, inflateStream, inflateBgzf, parseBgzfBlocks, BGZF_CHECK, crc32, tryParseBamHeader, parseBamRecord, COV_BLOCK, COV_SUM_BIN, IDX_WIN, NIB_IDX, DepthDiff, CovSummary, covBinFor, passFlags, clipLens, hardClipLens, readExtent, cigarStrClips, pairUnits, pairable, cigarStrRefLen, SparseCoverage, SparseRef, mergeIntervals, queryAt, ReadLayout, readKey, rowsInUse, matchContigs, contigKeys, contigKey, FaiBuilder, indexFasta, FileSource, UrlSource, isPageOrigin, CgvError, BamFile, BaiIndex, IndexedFasta, readBgzf, recTags, fillRefFromMD, computeFeatures, computeCoverage, baseAtRefPos, cigarString, packRows, passFilters, pairOrientation, insertSizeBounds, reg2bins };
+if (typeof module !== 'undefined') module.exports = { newPosCounts, countAtRead, countAtBam, countAtRec, nameHash, Downsampler, isBgzfHeader, BAM_LIMITS, bamRecordOk, addCoverage, CGV_ERR_EN, inflateRaw, inflateStream, inflateBgzf, parseBgzfBlocks, BGZF_CHECK, crc32, tryParseBamHeader, parseBamRecord, COV_BLOCK, COV_SUM_BIN, IDX_WIN, NIB_IDX, DepthDiff, CovSummary, covBinFor, passFlags, clipLens, hardClipLens, readExtent, cigarStrClips, pairUnits, pairable, cigarStrRefLen, SparseCoverage, SparseRef, mergeIntervals, queryAt, ReadLayout, readKey, rowsInUse, matchContigs, contigKeys, contigKey, FaiBuilder, indexFasta, FileSource, UrlSource, isPageOrigin, CgvError, BamFile, BaiIndex, IndexedFasta, readBgzf, recTags, fillRefFromMD, computeFeatures, computeCoverage, baseAtRefPos, cigarString, packRows, passFilters, pairOrientation, insertSizeBounds, reg2bins };
